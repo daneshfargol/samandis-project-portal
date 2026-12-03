@@ -1,0 +1,22 @@
+.desktop-shell .desk-task-card{position:relative}
+.desktop-shell .board-drag-handle{display:grid;place-items:center;width:30px;height:30px;margin:0 auto 5px;border:1px solid #e1e8f2;border-radius:7px;color:#7a8da8;background:#f8fafd;font-size:22px;line-height:1;cursor:grab;touch-action:none;user-select:none}
+.desktop-shell .board-drag-handle:active{cursor:grabbing}
+.desktop-shell .board-drag-handle:disabled{cursor:wait;opacity:.5}
+.desktop-shell .board-dragging{opacity:.45}
+.desktop-shell .desk-lane.board-drop-allowed{outline:2px dashed #6b9bc7;outline-offset:-3px;background:#edf5ff}
+.desktop-shell .desk-lane.board-drop-blocked{outline:2px dashed #d6a2a2;outline-offset:-3px}
+.desktop-shell .board-move-options{display:grid;gap:5px;padding:10px;margin-top:10px;border:1px solid #dbe5f1;border-radius:8px;background:#f7faff}
+.desktop-shell .board-move-options button{font:inherit;font-size:12px;min-height:36px;border:1px solid #dce6f2;border-radius:6px;background:#fff;color:#34577f;cursor:pointer}
+@media(max-width:760px){.desktop-shell .board-drag-handle{width:40px;height:40px}.desktop-shell .board-move-options button{min-height:44px}}
+
+/* Quiet grip in the existing card header; no extra row or boxed control. */
+.desktop-shell .board-drag-handle{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:24px;height:24px;margin:0;padding:0;background:transparent;border:0;border-radius:4px;color:#a4b3c7;font-size:20px;opacity:.35;z-index:2}
+.desktop-shell .desk-task-card:hover .board-drag-handle,.desktop-shell .board-drag-handle:focus-visible{opacity:1;color:#6a83a4;background:#f1f5fa}
+.desktop-shell .desk-task-card[data-board-task]{user-select:none;cursor:grab}
+.desktop-shell .desk-task-card .task-title{cursor:pointer}
+.desktop-shell .board-drag-preview{position:fixed!important;pointer-events:none!important;z-index:10000!important;margin:0!important;box-sizing:border-box;background:#fff!important;border:1px solid #aabfd8!important;border-radius:10px;padding:16px;box-shadow:0 12px 35px #182b5140;opacity:.94;transform:rotate(2deg)}
+.desktop-shell .board-dragging{opacity:.3}
+@media(max-width:760px){.desktop-shell .board-drag-handle{width:36px;height:32px;top:5px;opacity:.7}}
+
+/* Status actions share the card’s existing overflow menu. */
+.desktop-shell .board-drag-handle{display:none!important}

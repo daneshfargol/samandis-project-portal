@@ -1,0 +1,67 @@
+/* A fixed header and a separate scrolling content area make the task sections unmistakable. */
+html body.desktop-shell #sharedDialog.task-structured{padding:0!important;width:min(820px,calc(100vw - 32px))!important;max-height:min(86dvh,860px)!important;margin:auto!important;overflow:hidden!important;border-radius:22px!important}
+#sharedDialog.task-structured #sharedDetail{display:flex;flex-direction:column;max-height:min(86dvh,860px);min-height:400px}
+.task-structured .task-dialog-top{flex:none;padding:22px 24px 0;background:var(--ui-panel,#f7f9fc);border-bottom:1px solid var(--ui-line,#d3ddeb)}
+.task-structured .task-dialog-top .shared-task-head{align-items:center!important;margin:0 0 18px!important;gap:16px}
+.task-structured .task-dialog-top h2{font-size:19px!important;line-height:1.8!important}
+html body.desktop-shell .task-structured .task-focus-nav{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));position:static!important;gap:8px!important;background:transparent!important;margin:0!important;padding:0 0 14px!important;border:0!important;border-radius:0!important}
+html body.desktop-shell .task-structured .task-focus-nav button{display:flex;gap:8px;align-items:center;justify-content:center;min-height:48px;border:1px solid var(--ui-line,#d5deeb)!important;border-radius:12px!important;background:transparent!important;color:var(--ui-muted,#5b6f8b)!important;box-shadow:none!important;font-size:12px!important;padding:9px!important;line-height:1.6}
+html body.desktop-shell .task-structured .task-focus-nav button[aria-selected=true]{background:#30367d!important;border-color:#30367d!important;color:#fff!important;box-shadow:0 4px 10px #252b6c18!important}
+.task-tab-number{font-size:10px;opacity:.6;letter-spacing:.04em}
+.task-structured .task-dialog-body{overflow:auto;overscroll-behavior:contain;padding:18px 24px 24px;min-height:0;flex:1}
+.task-structured .shared-facts{background:var(--ui-soft,#ecf0f6);border-radius:12px;padding:10px 14px!important;margin:0 0 20px!important;font-size:10px!important;gap:5px 14px!important}
+.task-structured .task-inline-editor{padding:0!important;margin:0!important;border:0!important}
+.task-structured #taskEditForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+.task-structured #taskEditForm>label:nth-child(-n+2),.task-structured #taskEditForm>:is(section,p,.unified-savebar){grid-column:1/-1}
+html body.desktop-shell .task-structured #taskEditForm>label{margin:0!important}
+.task-structured #taskEditForm textarea{min-height:90px!important}
+.task-structured .unified-savebar{background:transparent!important;padding:14px 0 0!important;border-top:1px solid var(--ui-line,#d3ddeb)}
+@media(max-width:600px){.task-structured .task-dialog-top{padding:16px 14px 0}.task-structured .task-dialog-body{padding:16px 14px}.task-structured #taskEditForm{grid-template-columns:1fr}.task-structured #taskEditForm>*{grid-column:1/-1}.task-tab-number{display:none}html body.desktop-shell .task-structured .task-focus-nav{gap:5px!important}html body.desktop-shell .task-structured .task-focus-nav button{font-size:10px!important;padding:8px 3px!important}}
+
+/* Stable frame across all task tabs, including short attachment/history panels. */
+html body.desktop-shell #sharedDialog.task-structured{height:min(86dvh,860px)!important;min-height:0!important;max-height:min(86dvh,860px)!important;box-sizing:border-box!important}
+html body.desktop-shell #sharedDialog.task-structured #sharedDetail{height:100%!important;min-height:0!important;max-height:100%!important;box-sizing:border-box!important}
+html body.desktop-shell #sharedDialog.task-structured .task-dialog-top{flex:0 0 auto!important}
+html body.desktop-shell #sharedDialog.task-structured .task-dialog-body{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;scrollbar-gutter:stable;box-sizing:border-box!important}
+@media(max-width:600px){html body.desktop-shell #sharedDialog.task-structured{height:calc(100dvh - 32px)!important;max-height:calc(100dvh - 32px)!important}}
+
+/* Destructive action stays visually separate from saving the form. */
+html body.desktop-shell .task-structured #trashThisTask{display:block!important;margin:26px 0 6px auto!important;padding:8px 16px!important;min-height:36px;color:#a33e42!important;border:1px solid #d8a9ad!important;background:transparent!important;clear:both}
+html body.desktop-shell .task-structured #trashThisTask:hover{background:#a33e4210!important}
+html[data-ui-theme=dark] body.desktop-shell .task-structured #trashThisTask{color:#efafb7!important;border-color:#95636e!important}
+
+/* Compact default panel: no duplicate upload/action rows or explanatory filler. */
+html body.desktop-shell .task-structured .task-dialog-top{padding:16px 22px 0}
+html body.desktop-shell .task-structured .task-dialog-top .shared-task-head{margin-bottom:12px!important}
+html body.desktop-shell .task-structured .task-dialog-body{padding:14px 22px 18px}
+html body.desktop-shell .task-structured .shared-facts{padding:8px 12px!important;margin-bottom:14px!important;line-height:1.7}
+html body.desktop-shell .task-structured #taskEditForm{gap:12px 16px}
+html body.desktop-shell .task-structured #taskEditForm>label{gap:6px!important;font-size:12px;line-height:1.7!important}
+html body.desktop-shell .task-structured #taskEditForm textarea{height:72px!important;min-height:72px!important;padding:9px 12px!important}
+html body.desktop-shell .task-structured #taskEditForm>p.shared-meta{display:none!important}
+html body.desktop-shell .task-structured .unified-savebar{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;margin-top:4px!important;padding-top:12px!important}
+html body.desktop-shell .task-structured .unified-savebar #trashThisTask{margin:0!important;min-height:34px!important;padding:6px 14px!important;clear:none}
+.task-structured .task-collaboration-request{margin-top:16px!important;padding-top:12px;border-top:1px solid var(--ui-line,#d2dcea)}
+.task-structured .task-collaboration-request>summary{font-size:12px;font-weight:550;padding:5px 0;cursor:pointer}
+.task-structured .task-collaboration-request form{padding-top:12px}
+
+html body.shared-app #sharedDialog #desktopUploadShortcut,html body.shared-app #sharedDialog .status-note{display:none!important}
+
+/* Form actions stay at the bottom while the description has more writing space. */
+html body.desktop-shell .task-structured .task-dialog-footer{flex:0 0 auto;padding:12px 22px 16px;border-top:1px solid var(--ui-line,#cbd5e4);background:var(--ui-panel,#f5f7fb)}
+html body.desktop-shell .task-structured .task-dialog-footer[hidden]{display:none!important}
+html body.desktop-shell .task-structured .task-dialog-footer .unified-savebar{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;border:0!important;margin:0!important;padding:0!important;position:static!important;background:transparent!important}
+html body.desktop-shell .task-structured .task-dialog-footer #trashThisTask{margin:0!important}
+html body.desktop-shell .task-structured #taskEditForm textarea[name=description]{height:126px!important;min-height:126px!important;resize:vertical}
+@media(max-width:600px){html body.desktop-shell .task-structured .task-dialog-footer{padding:10px 14px 14px}}
+
+html body.desktop-shell dialog .unified-savebar,html body.desktop-shell dialog .task-dialog-footer{box-shadow:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html body.desktop-shell .task-structured .unified-savebar{background:transparent!important}
+
+/* Stable three-row dialog: header, scrolling content, bottom actions. */
+html body.desktop-shell #sharedDialog.task-structured #sharedDetail{display:grid!important;grid-template-rows:auto minmax(0,1fr) auto!important;height:100%!important;overflow:hidden!important}
+html body.desktop-shell .task-structured .task-dialog-top{grid-row:1}
+html body.desktop-shell .task-structured .task-dialog-body{grid-row:2;overflow-y:auto!important;min-height:0!important}
+html body.desktop-shell .task-structured .task-dialog-footer{grid-row:3;align-self:end!important;margin:0!important;width:100%;box-sizing:border-box}
+html body.desktop-shell .task-structured .task-dialog-footer .unified-savebar{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;width:100%;gap:18px!important}
+html body.desktop-shell .task-structured .task-dialog-footer .unified-savebar>button{margin:0!important;flex:0 0 auto}

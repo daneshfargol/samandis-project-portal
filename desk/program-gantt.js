@@ -1,0 +1,26 @@
+/* Calendar planning with date ranges and project milestones. */
+(()=>{'use strict';if(!document.body.classList.contains('shared-app'))return;
+const DAY=86400000,iso=n=>new Date(n).toISOString().slice(0,10),stamp=s=>Date.parse(s+'T12:00:00Z');
+let from='',to='',activeProject=null,cached=[],loaded=0,inflight=null;
+const todayKey=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const compact=s=>new Intl.DateTimeFormat('fa-IR',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(stamp(s)));
+function defaults(){const p=SamandisDates.display(todayKey()).split('/').map(Number);from=SamandisDates.parse(p[0]+'/'+p[1]+'/1');let last=29;for(let i=30;i<=31;i++)if(SamandisDates.parse(p[0]+'/'+p[1]+'/'+i))last=i;to=SamandisDates.parse(p[0]+'/'+p[1]+'/'+last)}
+function valid(){return scope==='program'&&project?.id===activeProject&&!window.SAMANDIS_PERSONAL_MODE}
+function taskRows(){return [...tasks.filter(t=>t.due).map(t=>({id:t.id,title:t.title,start:(t.starts_on||t.created_at||t.due).slice(0,10),due:t.due,status:labels[t.status],owner:person(t.owner_id),inferred:!t.starts_on,done:t.status==='done',review:t.status==='review'})),...cached.map(m=>({id:m.id,title:m.title,start:m.starts_on||m.due,due:m.due,status:'تحویل پروژه',delivery:true}))]}
+function action(r,extra=''){return '<button type="button" class="'+extra+'" data-plan-id="'+esc(r.id)+'" data-plan-delivery="'+!!r.delivery+'">'+esc(r.title)+'</button>'}
+function calendar(rows){const lo=stamp(from),hi=stamp(to),offset=(new Date(lo).getUTCDay()+1)%7,days=Math.round((hi-lo)/DAY)+1;let cells=Array(offset).fill('<div class="plan-day blank" aria-hidden="true"></div>').join('');for(let n=lo;n<=hi;n+=DAY){const key=iso(n),parts=SamandisDates.display(key).split('/');cells+='<div class="plan-day '+(key===todayKey()?'today':'')+'"><time datetime="'+key+'" title="'+date(key)+'"><b>'+fa(Number(parts[2]))+'</b><small>'+compact(key).replace(/^[۰-۹0-9]+\s*/,'')+'</small></time>'+rows.filter(r=>r.due===key).map(r=>'<div class="plan-event '+(r.delivery?'delivery':r.done?'done':'')+'">'+action(r)+'</div>').join('')+'</div>'}cells+=Array((7-(offset+days)%7)%7).fill('<div class="plan-day blank" aria-hidden="true"></div>').join('');return '<div class="plan-calendar-scroll"><div class="plan-calendar">'+['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map(d=>'<div class="plan-weekday">'+d+'</div>').join('')+cells+'</div></div>'}
+function draw(){
+ if(!valid())return;
+ const root=el('#sharedContent'),rows=taskRows(),undated=tasks.filter(t=>!t.due);
+ root.innerHTML='<div class="plan-workspace"><div class="plan-toolbar"><div><h2>تقویم پروژه</h2><p>'+date(from)+' تا '+date(to)+'</p></div></div><form id="programRange" class="range-controls"><label>از تاریخ<input type="date" name="from" value="'+from+'" required></label><label>تا تاریخ<input type="date" name="to" value="'+to+'" required></label><button class="primary">اعمال بازه</button><button type="button" id="planReset" class="secondary">ماه جاری</button><button type="button" id="planRefresh" class="text-btn">تازه‌سازی</button>'+(management()?'<button type="button" id="planDelivery" class="secondary">＋ تحویل پروژه</button>':'')+'</form><section class="plan-surface">'+calendar(rows)+'</section><details class="plan-undated" '+(!rows.length?'open':'')+'><summary>'+fa(undated.length)+' کار بدون مهلت · تعیین زمان‌بندی</summary><p>برای نمایش روی تقویم، کار را باز کنید و از ویرایش، مهلت آن را مشخص کنید.</p>'+undated.map(t=>action(t,'plan-undated-task')).join('')+'</details></div>';
+ root.querySelectorAll('[data-plan-id]').forEach(b=>b.onclick=()=>b.dataset.planDelivery==='true'?window.SamandisMilestoneForm?.(cached.find(m=>m.id===b.dataset.planId)):detail(b.dataset.planId));
+ el('#programRange').onsubmit=e=>{e.preventDefault();if(apply(new FormData(e.target),true))draw()};
+ el('#planReset').onclick=()=>{defaults();draw()};
+ el('#planRefresh').onclick=()=>{loaded=0;renderProgram()};
+ if(el('#planDelivery'))el('#planDelivery').onclick=()=>window.SamandisMilestoneForm?.();
+}
+
+function apply(f,report){const a=f.get('from'),b=f.get('to');if(!a||!b||!Number.isFinite(stamp(a))||!Number.isFinite(stamp(b))||a>b){message('بازهٔ تاریخ معتبر نیست؛ شروع باید قبل از پایان باشد.');return false}if((stamp(b)-stamp(a))/DAY>365){message('بازه را حداکثر یک سال انتخاب کنید.');return false}from=a;to=b;return true}
+renderProgram=function(force=false){const pid=project?.id;if(!pid)return Promise.resolve();if(force===true)loaded=0;if(activeProject===pid&&valid()){const draft=el("#programRange");if(draft){const f=new FormData(draft);if(f.get("from")!==from||f.get("to")!==to)return Promise.resolve()}}if(activeProject!==pid){activeProject=pid;cached=[];loaded=0;inflight=null;defaults()}draw();if(Date.now()-loaded<20000)return Promise.resolve();if(inflight)return inflight;inflight=checked(db.from('sm_milestones').select('*').eq('project_id',pid).order('due')).then(list=>{if(activeProject!==pid)return;cached=list;loaded=Date.now();if(valid()){const form=el('#programRange');if(form){const f=new FormData(form);if(f.get('from')!==from||f.get('to')!==to)return}draw()}}).catch(e=>{if(valid())message(failure(e))}).finally(()=>{if(activeProject===pid)inflight=null});return inflight};
+
+})();
