@@ -39,10 +39,10 @@
   `;
 
   const floatingRailCss = `
-    .section-space.has-local-rail.is-active{display:block!important;position:relative;width:min(1420px,calc(100% - 48px));margin:28px auto;padding:24px 30px;background:#e8eff4;border:0;border-radius:34px;box-shadow:none;overflow:visible}
-    .section-space.has-local-rail.is-active>.local-rail{position:absolute;z-index:1;left:30px;top:50px;bottom:50px;width:220px;box-sizing:border-box;min-height:0;padding:27px 16px;background:linear-gradient(180deg,#1c4e6b 0%,#274d70 100%);border:0;border-radius:28px 0 0 28px;box-shadow:0 18px 34px #18314633;color:#eef7fb}
-    .section-space.has-local-rail.is-active>.module-pane{position:relative;z-index:2;min-height:620px;margin-left:164px;overflow:hidden;background:#fff;border-radius:28px;box-shadow:0 20px 46px #1d34451f}
-    .section-space.has-local-rail.is-active>.module-pane>.section-top{display:none}
+    .section-space.has-local-rail.is-active{display:block!important;position:relative;width:min(1420px,calc(100% - 48px));margin:28px auto;padding:28px 0;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible}
+    .section-space.has-local-rail.is-active>.local-rail{position:absolute;z-index:1;left:0;top:56px;bottom:56px;width:220px;box-sizing:border-box;min-height:0;padding:27px 16px;background:linear-gradient(180deg,#205a78 0%,#264d70 100%);border:0;border-radius:28px 0 0 28px;box-shadow:0 18px 34px #18314626;color:#eef7fb}
+    .section-space.has-local-rail.is-active>.module-pane{position:relative;z-index:2;min-height:620px;margin-left:220px;overflow:hidden;background:#fff;border-radius:28px;box-shadow:0 18px 42px #1831461c}
+    .section-space.has-local-rail.is-active>.module-pane>.section-top,#hr-view.has-local-rail.is-active>.module-pane>.section-top{display:none!important}
     .section-space.has-local-rail.is-active>.module-pane>.section-hero{min-height:0;margin:0;padding:31px 34px 18px!important;background:transparent!important;border-radius:0;color:#1c3d61!important}
     .section-space.has-local-rail.is-active>.module-pane>.section-hero:after{display:none}
     .section-space.has-local-rail.is-active>.module-pane>.section-hero h1{margin:0!important;color:#1c3d61!important;font-size:1.48rem!important}
