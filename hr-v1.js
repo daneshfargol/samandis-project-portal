@@ -28,6 +28,11 @@
     @media(max-width:620px){#hr-view .section-hero,.section-space .section-hero{padding:28px 22px;border-radius:20px}.hr-kpis{grid-template-columns:1fr}.hr-module-grid{grid-template-columns:1fr}.module-list{grid-template-columns:1fr!important}.hr-card-head{padding:18px}.hr-roster th,.hr-roster td{padding-right:14px;padding-left:14px}}
   `;
 
+  const railCss = `
+    .section-space.has-local-rail{display:grid!important;grid-template-columns:192px minmax(0,1fr);align-items:stretch;gap:0;overflow:hidden;border-radius:28px;background:#fff;box-shadow:0 24px 55px #1528441c}.section-space.has-local-rail>.local-rail{grid-column:1;grid-row:1 / span 30;padding:23px 14px;background:#f4f7fb;border-left:1px solid #e3ebf2;min-height:100%}.section-space.has-local-rail>:not(.local-rail){grid-column:2}.section-space.has-local-rail .section-top{margin:0;padding:18px 26px;border-radius:0;background:#fff;border-bottom:1px solid #e7edf3}.section-space.has-local-rail .section-hero{border-radius:0;margin:0}.section-space.has-local-rail .section-footer{margin:0;padding:17px 26px;background:#fff;border-top:1px solid #e7edf3}.local-rail-brand{padding:5px 9px 20px;border-bottom:1px solid #dce6ef;margin-bottom:15px}.local-rail-brand b{display:block;color:#1b385d;font-size:.92rem}.local-rail-brand span{display:block;margin-top:5px;color:#72869a;font-size:.7rem}.local-rail-list{display:grid;gap:5px}.local-rail-link{appearance:none;border:0;width:100%;padding:10px 11px;border-radius:11px;background:transparent;color:#63798d;font:inherit;font-size:.78rem;text-align:right;cursor:pointer;transition:background .16s ease,color .16s ease}.local-rail-link:hover{background:#e8eff5;color:#294c6e}.local-rail-link.active{background:#dcebf5;color:#193c60;font-weight:800;box-shadow:inset -3px 0 0 #46779c}.local-rail-foot{margin-top:26px;padding-top:16px;border-top:1px solid #dce6ef;color:#8092a3;font-size:.7rem}.local-rail-foot:before{content:'پروژه دارایی تهران';display:block;color:#304d6b;font-weight:800;font-size:.73rem;margin-bottom:5px}
+    #hr-view.has-local-rail .section-top{display:flex}#hr-view.has-local-rail .section-hero{padding:22px 30px;border-radius:0}#hr-view.has-local-rail .hr-workbench{border:0;border-radius:0}#hr-view.has-local-rail .hr-snapshot{border-left:1px solid #dfe8ef}@media(max-width:820px){.section-space.has-local-rail{display:block!important;border-radius:20px}.section-space.has-local-rail>.local-rail{min-height:auto;border-left:0;border-bottom:1px solid #e3ebf2}.local-rail-list{grid-template-columns:repeat(2,minmax(0,1fr))}.local-rail-foot{display:none}}
+  `;
+
   const makeButton = (className, label, name) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -61,7 +66,7 @@
   const init = () => {
     if (document.querySelector('#hr-view')) return;
     const style = document.createElement('style');
-    style.textContent = css;
+    style.textContent = css + railCss;
     document.head.append(style);
 
     const section = document.createElement('section');
@@ -82,6 +87,23 @@
       <footer class="section-footer">سمندیس · منابع انسانی پروژه دارایی تهران</footer>`;
 
     document.querySelector('#control-view')?.before(section);
+
+    const addLocalRail = (viewId, title, items) => {
+      const view = document.querySelector(`#${viewId}`);
+      if (!view || view.querySelector('.local-rail')) return;
+      const rail = document.createElement('aside');
+      rail.className = 'local-rail';
+      rail.innerHTML = `<div class="local-rail-brand"><b>${title}</b><span>فضای کاری پروژه</span></div><div class="local-rail-list">${items.map((item, index) => `<button type="button" class="local-rail-link ${index === 0 ? 'active' : ''}">${item}</button>`).join('')}</div><div class="local-rail-foot">پرتال رسمی سمندیس</div>`;
+      rail.querySelectorAll('.local-rail-link').forEach((button) => button.addEventListener('click', () => {
+        rail.querySelectorAll('.local-rail-link').forEach((item) => item.classList.toggle('active', item === button));
+      }));
+      view.prepend(rail);
+      view.classList.add('has-local-rail');
+    };
+    addLocalRail('technical-view', 'فنی', ['نمای کلی', 'نقشه‌ها و مدارک', 'استعلام‌ها', 'چک‌لیست‌ها', 'صورت‌جلسات']);
+    addLocalRail('admin-view', 'اداری', ['نمای کلی', 'مکاتبات', 'قراردادها', 'پرونده‌ها', 'تایم‌شیت‌ها']);
+    addLocalRail('hr-view', 'منابع انسانی', ['نمای کلی', 'پرسنل', 'تردد و شیفت', 'کارکرد و تایم‌شیت', 'پرونده و صلاحیت']);
+    addLocalRail('control-view', 'کنترل پروژه', ['نمای کلی', 'برنامه زمان‌بندی', 'گزارش روزانه', 'اکشن‌پلن', 'تأخیرات و مصوبات']);
 
     const sidebar = document.querySelector('.sidebar-nav');
     const topNav = document.querySelector('.top-navigation');
