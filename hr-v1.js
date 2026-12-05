@@ -38,6 +38,34 @@
     @media(max-width:820px){.section-space.has-local-rail.is-active{width:calc(100% - 20px);margin:10px auto;border-radius:20px}.section-space.has-local-rail.is-active .section-hero{padding:22px 20px 14px!important}}
   `;
 
+  const floatingRailCss = `
+    .section-space.has-local-rail.is-active{display:block!important;position:relative;width:min(1420px,calc(100% - 48px));margin:28px auto;padding:24px 30px;background:#e8eff4;border:0;border-radius:34px;box-shadow:none;overflow:visible}
+    .section-space.has-local-rail.is-active>.local-rail{position:absolute;z-index:1;left:30px;top:50px;bottom:50px;width:220px;box-sizing:border-box;min-height:0;padding:27px 16px;background:linear-gradient(180deg,#1c4e6b 0%,#274d70 100%);border:0;border-radius:28px 0 0 28px;box-shadow:0 18px 34px #18314633;color:#eef7fb}
+    .section-space.has-local-rail.is-active>.module-pane{position:relative;z-index:2;min-height:620px;margin-left:164px;overflow:hidden;background:#fff;border-radius:28px;box-shadow:0 20px 46px #1d34451f}
+    .section-space.has-local-rail.is-active>.module-pane>.section-top{display:none}
+    .section-space.has-local-rail.is-active>.module-pane>.section-hero{min-height:0;margin:0;padding:31px 34px 18px!important;background:transparent!important;border-radius:0;color:#1c3d61!important}
+    .section-space.has-local-rail.is-active>.module-pane>.section-hero:after{display:none}
+    .section-space.has-local-rail.is-active>.module-pane>.section-hero h1{margin:0!important;color:#1c3d61!important;font-size:1.48rem!important}
+    .section-space.has-local-rail.is-active>.module-pane>.section-hero p{color:#6d8193!important}
+    .section-space.has-local-rail.is-active>.module-pane>.section-footer{margin:0;padding:16px 28px;background:#fff;border-top:1px solid #e6edf2;color:#74879a}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-brand{padding:4px 9px 21px;margin-bottom:17px;border-bottom:1px solid #ffffff2d}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-brand:before{display:none}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-brand b{display:block;color:#fff;font-size:.94rem}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-brand span{margin-top:6px;color:#c9dbe6;font-size:.72rem}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-list{gap:6px}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-link{padding:10px 12px;border-radius:10px;background:transparent;color:#d5e4ed;font-size:.79rem}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-link:hover{background:#ffffff20;color:#fff}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-link.active{background:#fff;color:#214b68;font-weight:800;box-shadow:0 8px 18px #122f4730}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-link.active:before{display:none}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-foot{margin-top:28px;padding-top:16px;border-top:1px solid #ffffff2d;color:#c6d8e4}
+    .section-space.has-local-rail.is-active>.local-rail .local-rail-foot:before{color:#fff}
+    #hr-view.has-local-rail.is-active .module-pane .hr-workbench{margin:0 22px 22px;border:1px solid #e4ecf3;border-radius:20px;background:#fbfcfe}
+    #hr-view.has-local-rail.is-active .module-pane .hr-card-head{background:#fff}
+    #hr-view.has-local-rail.is-active .module-pane .hr-snapshot{background:#f9fbfd}
+    #hr-view.has-local-rail.is-active .module-pane .hr-workspace{background:#fff}
+    @media(max-width:820px){.section-space.has-local-rail.is-active{width:calc(100% - 20px);margin:10px auto;padding:0;border-radius:22px;background:#1f506d}.section-space.has-local-rail.is-active>.local-rail{position:relative;left:auto;top:auto;bottom:auto;width:auto;padding:20px 16px;border-radius:22px 22px 0 0;box-shadow:none}.section-space.has-local-rail.is-active>.module-pane{min-height:0;margin-left:0;border-radius:0 0 22px 22px}.section-space.has-local-rail.is-active>.module-pane>.section-hero{padding:24px 20px 16px!important}.section-space.has-local-rail.is-active>.local-rail .local-rail-list{grid-template-columns:repeat(2,minmax(0,1fr))}.section-space.has-local-rail.is-active>.local-rail .local-rail-foot{display:none}#hr-view.has-local-rail.is-active .module-pane .hr-workbench{margin:0 12px 12px}}
+  `;
+
   const makeButton = (className, label, name) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -71,7 +99,7 @@
   const init = () => {
     if (document.querySelector('#hr-view')) return;
     const style = document.createElement('style');
-    style.textContent = css + railCss + referenceCss;
+    style.textContent = css + railCss + referenceCss + floatingRailCss;
     document.head.append(style);
 
     const section = document.createElement('section');
@@ -103,6 +131,10 @@
         rail.querySelectorAll('.local-rail-link').forEach((item) => item.classList.toggle('active', item === button));
       }));
       view.prepend(rail);
+      const pane = document.createElement('div');
+      pane.className = 'module-pane';
+      Array.from(view.children).filter((child) => child !== rail).forEach((child) => pane.append(child));
+      view.append(pane);
       view.classList.add('has-local-rail');
     };
     addLocalRail('technical-view', 'فنی', ['داشبورد', 'نقشه‌ها و مدارک', 'استعلام‌ها', 'چک‌لیست‌ها', 'صورت‌جلسات']);
