@@ -84,7 +84,7 @@
     document.querySelector('#control-view')?.before(section);
 
     const sidebar = document.querySelector('.sidebar-nav');
-    const topNav = document.querySelector('[data-sidebar="control"]')?.parentElement;
+    const topNav = document.querySelector('.top-navigation');
     const moduleList = document.querySelector('.module-list');
     const sideButton = makeButton('side-link', '<span>منابع انسانی</span><em>۰۴</em>', 'side');
     sideButton.dataset.sidebar = 'hr';
