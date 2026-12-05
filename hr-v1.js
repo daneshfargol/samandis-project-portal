@@ -84,21 +84,24 @@
     document.querySelector('#control-view')?.before(section);
 
     const sidebar = document.querySelector('.sidebar-nav');
-    const topNav = document.querySelector('[data-portal="control"]')?.parentElement;
+    const topNav = document.querySelector('[data-sidebar="control"]')?.parentElement;
     const moduleList = document.querySelector('.module-list');
     const sideButton = makeButton('side-link', '<span>منابع انسانی</span><em>۰۴</em>', 'side');
     sideButton.dataset.sidebar = 'hr';
-    const topButton = makeButton('portal-nav-link', 'منابع انسانی', 'top');
-    const homeCard = makeButton('module-card', '<small>۰۴</small><span class="module-kicker">سرمایه انسانی</span><h3>منابع انسانی</h3><p>پرسنل، تردد، کارکرد و صلاحیت‌های شغلی</p><b>ورود به بخش <i>↗</i></b>', 'home');
+    const topButton = makeButton('top-link', 'منابع انسانی', 'top');
+    topButton.dataset.sidebar = 'hr';
+    const homeCard = makeButton('module', '<span class="module-number">۰۳</span><h3>منابع انسانی</h3><p>پرسنل، تردد، کارکرد و صلاحیت‌های شغلی.</p><span class="module-arrow">←</span>', 'home');
+    homeCard.dataset.portal = 'hr';
     sidebar?.querySelector('[data-sidebar="control"]')?.before(sideButton);
-    topNav?.querySelector('[data-portal="control"]')?.before(topButton);
+    topNav?.querySelector('[data-sidebar="control"]')?.before(topButton);
     moduleList?.querySelector('[data-portal="control"]')?.before(homeCard);
 
     document.querySelector('[data-sidebar="control"] em')?.replaceChildren('۰۵');
     document.querySelector('[data-sidebar="desk"] em')?.replaceChildren('۰۶');
-    const existingCards = moduleList?.querySelectorAll('button');
-    if (existingCards?.[3]?.querySelector('small')) existingCards[3].querySelector('small').textContent = '۰۵';
-    if (existingCards?.[4]?.querySelector('small')) existingCards[4].querySelector('small').textContent = '۰۶';
+    moduleList?.querySelector('[data-portal="control"] .module-number')?.replaceChildren('۰۴');
+    moduleList?.querySelector('[data-portal="desk"] .module-number')?.replaceChildren('۰۵');
+    const adminModuleCopy = moduleList?.querySelector('[data-portal="admin"] p');
+    if (adminModuleCopy) adminModuleCopy.textContent = 'مکاتبات، صورت‌جلسه‌ها، پرونده‌ها، تایم‌شیت و پیگیری‌های اداری.';
 
     [sideButton, topButton, homeCard].forEach((button) => button.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); showHr(); }));
     section.querySelector('.section-back')?.addEventListener('click', closeHr);
