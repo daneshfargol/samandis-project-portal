@@ -41,7 +41,6 @@
 
   const floatingRailCss = `
     .section-space.has-local-rail.is-active{display:block!important;position:relative;width:min(1420px,calc(100% - 48px));margin:28px auto;padding:28px 0;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible}
-    .section-space.has-local-rail.is-active:before{content:'';position:absolute;z-index:2;left:192px;top:28px;width:56px;height:28px;background:#fff}
     .section-space.has-local-rail.is-active>.local-rail{position:absolute;z-index:1;left:0;top:56px;bottom:56px;width:220px;box-sizing:border-box;min-height:0;padding:27px 16px;background:linear-gradient(180deg,#205a78 0%,#264d70 100%);border:0;border-radius:28px 0 0 28px;box-shadow:0 18px 34px #18314626;color:#eef7fb}
     .section-space.has-local-rail.is-active>.module-pane{position:relative;z-index:2;min-height:620px;margin-left:220px;overflow:hidden;background:#fff;border-radius:28px;box-shadow:0 18px 42px #1831461c}
     .section-space.has-local-rail.is-active>.module-pane>.section-top,#hr-view.has-local-rail.is-active>.module-pane>.section-top{display:none!important}
@@ -65,7 +64,7 @@
     #hr-view.has-local-rail.is-active .module-pane .hr-card-head{background:#fff}
     #hr-view.has-local-rail.is-active .module-pane .hr-snapshot{background:#f9fbfd}
     #hr-view.has-local-rail.is-active .module-pane .hr-workspace{background:#fff}
-    @media(max-width:820px){.section-space.has-local-rail.is-active{width:calc(100% - 20px);margin:10px auto;padding:0;border-radius:22px;background:#1f506d}.section-space.has-local-rail.is-active:before{display:none}.section-space.has-local-rail.is-active>.local-rail{position:relative;left:auto;top:auto;bottom:auto;width:auto;padding:20px 16px;border-radius:22px 22px 0 0;box-shadow:none}.section-space.has-local-rail.is-active>.module-pane{min-height:0;margin-left:0;border-radius:0 0 22px 22px}.section-space.has-local-rail.is-active>.module-pane>.section-hero{padding:24px 20px 16px!important}.section-space.has-local-rail.is-active>.local-rail .local-rail-list{grid-template-columns:repeat(2,minmax(0,1fr))}.section-space.has-local-rail.is-active>.local-rail .local-rail-link.active{width:100%;margin-right:0;border-radius:10px}.section-space.has-local-rail.is-active>.local-rail .local-rail-foot{display:none}#hr-view.has-local-rail.is-active .module-pane .hr-workbench{margin:0 12px 12px}}
+    @media(max-width:820px){.section-space.has-local-rail.is-active{width:calc(100% - 20px);margin:10px auto;padding:0;border-radius:22px;background:#1f506d}.section-space.has-local-rail.is-active>.local-rail{position:relative;left:auto;top:auto;bottom:auto;width:auto;padding:20px 16px;border-radius:22px 22px 0 0;box-shadow:none}.section-space.has-local-rail.is-active>.module-pane{min-height:0;margin-left:0;border-radius:0 0 22px 22px}.section-space.has-local-rail.is-active>.module-pane>.section-hero{padding:24px 20px 16px!important}.section-space.has-local-rail.is-active>.local-rail .local-rail-list{grid-template-columns:repeat(2,minmax(0,1fr))}.section-space.has-local-rail.is-active>.local-rail .local-rail-link.active{width:100%;margin-right:0;border-radius:10px}.section-space.has-local-rail.is-active>.local-rail .local-rail-foot{display:none}#hr-view.has-local-rail.is-active .module-pane .hr-workbench{margin:0 12px 12px}}
   `;
 
   const makeButton = (className, label, name) => {
