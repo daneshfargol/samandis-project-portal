@@ -33,6 +33,11 @@
     #hr-view.has-local-rail .section-top{display:flex}#hr-view.has-local-rail .section-hero{padding:22px 30px;border-radius:0}#hr-view.has-local-rail .hr-workbench{border:0;border-radius:0}#hr-view.has-local-rail .hr-snapshot{border-left:1px solid #dfe8ef}@media(max-width:820px){.section-space.has-local-rail.is-active{display:block!important;border-radius:20px}.section-space.has-local-rail>.local-rail{min-height:auto;border-left:0;border-bottom:1px solid #e3ebf2}.local-rail-list{grid-template-columns:repeat(2,minmax(0,1fr))}.local-rail-foot{display:none}}
   `;
 
+  const referenceCss = `
+    .section-space.has-local-rail.is-active{width:min(1420px,calc(100% - 48px));margin:28px auto;background:#fff;border:1px solid #dbe4ee;border-radius:32px;box-shadow:0 22px 62px #13263d1c}.section-space.has-local-rail.is-active>.local-rail{padding:27px 15px;background:#f6f8fc;border-left:1px solid #e3eaf2}.section-space.has-local-rail.is-active .section-top{display:none}.section-space.has-local-rail.is-active .section-hero{min-height:0;padding:29px 32px 17px!important;background:transparent!important;color:#1c3d61!important}.section-space.has-local-rail.is-active .section-hero:after{display:none}.section-space.has-local-rail.is-active .section-hero h1{margin:0!important;color:#1c3d61!important;font-size:1.45rem!important}.section-space.has-local-rail.is-active .section-hero p{color:#6f8396!important}.section-space.has-local-rail.is-active .section-footer{padding:15px 28px;background:#fff;color:#74879a}.section-space.has-local-rail.is-active .local-rail-brand{position:relative;padding:8px 10px 24px}.section-space.has-local-rail.is-active .local-rail-brand:before{content:'✦';display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;margin-left:7px;border-radius:8px;background:#eaf0f6;color:#2c587e;font-size:.9rem}.section-space.has-local-rail.is-active .local-rail-brand b{display:inline;color:#264869}.section-space.has-local-rail.is-active .local-rail-brand span{margin-top:8px}.section-space.has-local-rail.is-active .local-rail-link{position:relative;padding:10px 13px 10px 9px}.section-space.has-local-rail.is-active .local-rail-link.active{background:#e6eff7;color:#244d72;box-shadow:none}.section-space.has-local-rail.is-active .local-rail-link.active:before{content:'';position:absolute;right:0;top:10px;bottom:10px;width:3px;border-radius:4px;background:#4d7fa5}.section-space.has-local-rail.is-active #hr-view{}#hr-view.has-local-rail.is-active .hr-workbench{margin:0 20px 20px;border:1px solid #e5edf4;border-radius:20px;background:#fbfcfe}.section-space.has-local-rail.is-active .hr-card-head{background:#fff}.section-space.has-local-rail.is-active .hr-snapshot{background:#f9fbfd}.section-space.has-local-rail.is-active .hr-workspace{background:#fff}
+    @media(max-width:820px){.section-space.has-local-rail.is-active{width:calc(100% - 20px);margin:10px auto;border-radius:20px}.section-space.has-local-rail.is-active .section-hero{padding:22px 20px 14px!important}}
+  `;
+
   const makeButton = (className, label, name) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -66,7 +71,7 @@
   const init = () => {
     if (document.querySelector('#hr-view')) return;
     const style = document.createElement('style');
-    style.textContent = css + railCss;
+    style.textContent = css + railCss + referenceCss;
     document.head.append(style);
 
     const section = document.createElement('section');
@@ -100,10 +105,10 @@
       view.prepend(rail);
       view.classList.add('has-local-rail');
     };
-    addLocalRail('technical-view', 'فنی', ['نمای کلی', 'نقشه‌ها و مدارک', 'استعلام‌ها', 'چک‌لیست‌ها', 'صورت‌جلسات']);
-    addLocalRail('admin-view', 'اداری', ['نمای کلی', 'مکاتبات', 'قراردادها', 'پرونده‌ها', 'تایم‌شیت‌ها']);
-    addLocalRail('hr-view', 'منابع انسانی', ['نمای کلی', 'پرسنل', 'تردد و شیفت', 'کارکرد و تایم‌شیت', 'پرونده و صلاحیت']);
-    addLocalRail('control-view', 'کنترل پروژه', ['نمای کلی', 'برنامه زمان‌بندی', 'گزارش روزانه', 'اکشن‌پلن', 'تأخیرات و مصوبات']);
+    addLocalRail('technical-view', 'فنی', ['داشبورد', 'نقشه‌ها و مدارک', 'استعلام‌ها', 'چک‌لیست‌ها', 'صورت‌جلسات']);
+    addLocalRail('admin-view', 'اداری', ['داشبورد', 'مکاتبات', 'قراردادها', 'پرونده‌ها', 'تایم‌شیت‌ها']);
+    addLocalRail('hr-view', 'منابع انسانی', ['داشبورد', 'پرسنل', 'تردد و شیفت', 'کارکرد و تایم‌شیت', 'پرونده و صلاحیت']);
+    addLocalRail('control-view', 'کنترل پروژه', ['داشبورد', 'برنامه زمان‌بندی', 'گزارش روزانه', 'اکشن‌پلن', 'تأخیرات و مصوبات']);
 
     const sidebar = document.querySelector('.sidebar-nav');
     const topNav = document.querySelector('.top-navigation');
