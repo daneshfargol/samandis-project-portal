@@ -84,7 +84,7 @@
     document.querySelector('#control-view')?.before(section);
 
     const sidebar = document.querySelector('.sidebar-nav');
-    const topNav = document.querySelector('.portal-nav');
+    const topNav = document.querySelector('[data-portal="control"]')?.parentElement;
     const moduleList = document.querySelector('.module-list');
     const sideButton = makeButton('side-link', '<span>منابع انسانی</span><em>۰۴</em>', 'side');
     sideButton.dataset.sidebar = 'hr';
@@ -96,7 +96,7 @@
 
     document.querySelector('[data-sidebar="control"] em')?.replaceChildren('۰۵');
     document.querySelector('[data-sidebar="desk"] em')?.replaceChildren('۰۶');
-    const existingCards = moduleList?.querySelectorAll('.module-card');
+    const existingCards = moduleList?.querySelectorAll('button');
     if (existingCards?.[3]?.querySelector('small')) existingCards[3].querySelector('small').textContent = '۰۵';
     if (existingCards?.[4]?.querySelector('small')) existingCards[4].querySelector('small').textContent = '۰۶';
 
