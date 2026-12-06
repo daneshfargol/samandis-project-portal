@@ -196,6 +196,30 @@
   else init();
 })();
 
+(() => {
+  const style = document.createElement('style');
+  style.id = 'hr-dashboard-four-cards';
+  style.textContent = `
+    #hr-view .dhr-dashboard-four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    #hr-view .dhr-dashboard-tile{min-height:238px;margin:0}
+    #hr-view .dhr-dashboard-tile[role="button"]{cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+    #hr-view .dhr-dashboard-tile[role="button"]:hover,#hr-view .dhr-dashboard-tile[role="button"]:focus-visible{transform:translateY(-2px);box-shadow:0 10px 24px rgba(29,73,107,.1);outline:0}
+    #hr-view .dhr-quick-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:28px}
+    #hr-view .dhr-quick-stats span{display:grid;gap:5px;padding:12px 8px;border-radius:12px;background:#f4f8fa;color:#6c8194;text-align:center;font-size:.68rem}
+    #hr-view .dhr-quick-stats b{color:#244b6c;font-size:1.18rem}
+    #hr-view .dhr-dashboard-org summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}
+    #hr-view .dhr-dashboard-org summary::-webkit-details-marker{display:none}
+    #hr-view .dhr-dashboard-org summary span{display:grid;gap:5px}
+    #hr-view .dhr-dashboard-org summary b{color:#244b6c;font-size:.94rem}
+    #hr-view .dhr-dashboard-org summary small{color:#708398;font-size:.72rem}
+    #hr-view .dhr-dashboard-org summary i{font-style:normal;font-size:1.15rem;color:#607c94;transition:transform .18s ease}
+    #hr-view .dhr-dashboard-org[open]{grid-column:1 / -1;min-height:0}
+    #hr-view .dhr-dashboard-org[open] summary i{transform:rotate(180deg)}
+    @media(max-width:720px){#hr-view .dhr-dashboard-four{grid-template-columns:1fr}#hr-view .dhr-dashboard-org[open]{grid-column:auto}}
+  `;
+  document.head.append(style);
+})();
+
 /* HR demo workspace — isolated to the HR view; data is stored only in this browser. */
 (() => {
   const STORE = 'samandis.hr.demo.v1';
@@ -269,7 +293,8 @@
     const manager = people.find((item) => item.position === 'مدیر پروژه') || people[0];
     const chartUnits = ['دفتر فنی', 'کنترل پروژه', 'مدیریت پروژه'];
     const visibleUnits = chartUnits.map((unit) => ({unit, members: people.filter((item) => item.unit === unit || (unit === 'مدیریت پروژه' && item.position === 'مدیر پروژه'))}));
-    return `<section class="dhr-dashboard-intro"><b>نمای کلی منابع انسانی</b><span>سه موضوع اصلی را انتخاب کنید تا وضعیت و جزئیات آن را ببینید.</span></section><div class="dhr-dashboard-sections"><section class="dhr-panel dhr-card"><h3>هیستوگرام نیروی انسانی</h3><p class="dhr-note">ترکیب نیروهای فعال در واحدهای پروژه</p><div class="dhr-chart">${unitCounts.map((item) => `<div class="dhr-bar"><b>${fa.format(item.count)}</b><i style="--v:${item.count / max * 86}"></i><span>${esc(item.unit)}</span></div>`).join('')}</div></section><section class="dhr-panel dhr-card"><h3>پیمانکاران جزء</h3><p class="dhr-note">${fa.format(subcontractors.length)} پیمانکار ثبت‌شده · برای مشاهده نفرات کلیک کنید.</p><div class="dhr-subcontractors">${subcontractors.map((item) => `<div><b>${esc(item.name)}</b><span>${esc(item.scope)}</span>${badge(item.status === 'active' ? 'active' : 'pending')}</div>`).join('') || '<p class="dhr-empty">پیمانکار جزء ثبت نشده است.</p>'}</div></section></div><details class="dhr-panel dhr-card dhr-dashboard-org"><summary><span><b>چارت سازمانی پروژه</b><small>برای مشاهده چارت کلیک کنید</small></span><i>⌄</i></summary><div class="dhr-org-chart"><div class="dhr-org-root"><span>مدیر پروژه</span><b>${esc(manager?.name || 'تعریف نشده')}</b></div><div class="dhr-org-branches">${visibleUnits.map(({unit,members}) => `<div class="dhr-org-branch"><b>${esc(unit)}</b>${members.map((item) => `<span>${esc(item.position)}<small>${esc(item.name)}</small></span>`).join('') || '<span>بدون پرسنل</span>'}</div>`).join('')}</div></div></details>`;
+    const absent = Math.max(0, people.length - present);
+    return `<div class="dhr-dashboard-four"><section class="dhr-panel dhr-card dhr-dashboard-tile" data-page="attendance" role="button" tabindex="0"><h3>وضعیت امروز نیروها</h3><p class="dhr-note">جمع‌بندی حضور ثبت‌شده در پروژه</p><div class="dhr-quick-stats"><span><b>${fa.format(people.length)}</b> نیروی فعال</span><span><b>${fa.format(present)}</b> حاضر</span><span><b>${fa.format(absent)}</b> نیازمند پیگیری</span></div></section><section class="dhr-panel dhr-card dhr-dashboard-tile"><h3>هیستوگرام نیروی انسانی</h3><p class="dhr-note">ترکیب نیروهای فعال در واحدهای پروژه</p><div class="dhr-chart">${unitCounts.map((item) => `<div class="dhr-bar"><b>${fa.format(item.count)}</b><i style="--v:${item.count / max * 86}"></i><span>${esc(item.unit)}</span></div>`).join('')}</div></section><section class="dhr-panel dhr-card dhr-dashboard-tile"><h3>پیمانکاران جزء</h3><p class="dhr-note">${fa.format(subcontractors.length)} پیمانکار ثبت‌شده · برای مشاهده نفرات کلیک کنید.</p><div class="dhr-subcontractors">${subcontractors.map((item) => `<div><b>${esc(item.name)}</b><span>${esc(item.scope)}</span>${badge(item.status === 'active' ? 'active' : 'pending')}</div>`).join('') || '<p class="dhr-empty">پیمانکار جزء ثبت نشده است.</p>'}</div></section><details class="dhr-panel dhr-card dhr-dashboard-tile dhr-dashboard-org"><summary><span><b>چارت سازمانی پروژه</b><small>برای مشاهده چارت کلیک کنید</small></span><i>⌄</i></summary><div class="dhr-org-chart"><div class="dhr-org-root"><span>مدیر پروژه</span><b>${esc(manager?.name || 'تعریف نشده')}</b></div><div class="dhr-org-branches">${visibleUnits.map(({unit,members}) => `<div class="dhr-org-branch"><b>${esc(unit)}</b>${members.map((item) => `<span>${esc(item.position)}<small>${esc(item.name)}</small></span>`).join('') || '<span>بدون پرسنل</span>'}</div>`).join('')}</div></div></details></div>`;
   };
   const personnel = () => `<section class="dhr-panel"><div class="dhr-toolbar"><div class="dhr-filter"><input class="dhr-input" id="person-search" placeholder="جست‌وجوی نام، کد یا تخصص"><select class="dhr-input" id="person-filter"><option value="">همه واحدها</option>${state.units.map((unit) => `<option>${esc(unit)}</option>`).join('')}</select></div><button class="dhr-primary" data-action="add-person">+ پرسنل جدید</button></div><table class="dhr-table" id="person-table"><thead><tr><th>کد</th><th>نام و نام خانوادگی</th><th>واحد / سمت</th><th>تخصص</th><th>وضعیت</th><th></th></tr></thead><tbody>${renderPersonnelRows()}</tbody></table></section>`;
   const renderPersonnelRows = (query = '', unit = '') => state.personnel.filter((item) => (!query || `${item.name} ${item.code} ${item.discipline}`.toLowerCase().includes(query.toLowerCase())) && (!unit || item.unit === unit)).map((item) => `<tr><td>${esc(item.code)}</td><td><b>${esc(item.name)}</b><br><small>${esc(item.phone || '—')}</small></td><td>${esc(item.unit)}<br><small>${esc(item.position)}</small></td><td>${esc(item.discipline)}</td><td>${badge(item.active ? 'active' : 'inactive')}</td><td><button class="dhr-quiet" data-action="profile" data-id="${item.id}">پروفایل</button></td></tr>`).join('') || `<tr><td colspan="6" class="dhr-empty"><b>پرسنلی پیدا نشد.</b>فیلتر را تغییر دهید یا فرد جدیدی ثبت کنید.</td></tr>`;
