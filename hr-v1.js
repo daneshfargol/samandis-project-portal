@@ -300,7 +300,7 @@
     style.textContent = `
       #hr-view.has-local-rail.is-active>.local-rail .local-rail-list{gap:2px;margin-left:-16px;padding-left:16px}
       #hr-view.has-local-rail.is-active>.local-rail .local-rail-link{min-height:44px;margin-left:0;padding-left:12px;border-radius:16px 0 0 16px}
-      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active{margin-left:-16px;padding-left:28px;border-radius:0 16px 16px 0;box-shadow:none}
+      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active{width:calc(100% + 16px);margin-left:0;padding-left:28px;transform:translateX(-16px);border-radius:0 16px 16px 0;box-shadow:none}
       #hr-view.hr-rail-collapsed .local-rail-link{margin-left:0!important;padding:10px 0!important;border-radius:14px!important}
     `;
     document.head.append(style);
