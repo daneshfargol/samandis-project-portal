@@ -216,19 +216,21 @@
     #hr-view .dhr-dashboard-org[open]{grid-column:1 / -1;min-height:0}
     #hr-view .dhr-dashboard-org[open] summary i{transform:rotate(180deg)}
     #hr-view .dhr-dashboard-four{gap:18px;align-items:stretch}
-    #hr-view .dhr-dashboard-tile{position:relative;display:flex;flex-direction:column;padding:22px 23px;overflow:hidden;border:1px solid #dce7ee;border-radius:20px;background:#fff;box-shadow:0 7px 20px rgba(33,68,96,.045)}
-    #hr-view .dhr-tile-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;color:#7790a5;font-size:.69rem;font-weight:700;letter-spacing:.02em}
-    #hr-view .dhr-tile-head i{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#edf3f7;color:#375f7d;font-style:normal;font-size:.82rem}
-    #hr-view .dhr-dashboard-tile h3{margin:0;color:#214867;font-size:1rem}.dhr-dashboard-tile .dhr-note{margin:7px 0 0;line-height:1.7}
-    #hr-view .dhr-tile-pulse{justify-content:space-between;border-color:#234f72;background:linear-gradient(145deg,#204b6d,#163854);color:#fff;box-shadow:0 14px 28px rgba(26,58,84,.2)}
-    #hr-view .dhr-tile-pulse .dhr-tile-head{color:#d8e7f1}.dhr-tile-pulse .dhr-tile-head i{background:rgba(255,255,255,.13);color:#fff}
-    #hr-view .dhr-pulse-main{display:grid;gap:2px;margin:5px 0 14px}.dhr-pulse-main b{font-size:3rem;line-height:1;color:#fff}.dhr-pulse-main span{font-size:.82rem;color:#d8e7f1}
-    #hr-view .dhr-pulse-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dhr-pulse-row span{display:grid;gap:4px;padding:10px;border-top:1px solid rgba(255,255,255,.17);color:#c8dbe7;font-size:.67rem}.dhr-pulse-row b{font-size:.9rem;color:#fff}
-    #hr-view .dhr-tile-pulse>small,#hr-view .dhr-tile-contractors>small{margin-top:auto;padding-top:13px;font-size:.68rem;opacity:.8}
-    #hr-view .dhr-tile-hist .dhr-chart{flex:1;min-height:130px;margin-top:8px}.dhr-tile-hist .dhr-bar i{background:linear-gradient(180deg,#315e80,#8bb1c9)}
-    #hr-view .dhr-tile-contractors .dhr-subcontractors{margin-top:9px}.dhr-tile-contractors .dhr-subcontractors>div{padding:9px 0}
-    #hr-view .dhr-tile-org{justify-content:center;background:#f8fbfc}.dhr-tile-org summary span{gap:7px}.dhr-tile-org summary em{color:#8097a8;font-size:.68rem;font-style:normal;font-weight:700}.dhr-tile-org summary b{font-size:1.05rem}.dhr-tile-org summary small{line-height:1.6}
-    #hr-view .dhr-dashboard-org[open]{padding-bottom:23px}.dhr-dashboard-org[open] summary{padding-bottom:17px;border-bottom:1px solid #e2ebf0}.dhr-dashboard-org[open] .dhr-org-chart{margin-top:10px}
+    #hr-view .dhr-dashboard-tile{position:relative;display:flex;flex-direction:column;min-height:278px;padding:21px 23px;overflow:hidden;border:0;border-radius:22px;box-shadow:0 10px 24px rgba(33,68,96,.08)}
+    #hr-view .dhr-dashboard-tile>*{position:relative;z-index:1}
+    #hr-view .dhr-dashboard-tile:before{content:'';position:absolute;left:-42px;bottom:-52px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.28)}
+    #hr-view .dhr-tile-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;color:#335e70;font-size:.68rem;font-weight:800;letter-spacing:.02em}
+    #hr-view .dhr-tile-head i{display:grid;place-items:center;width:29px;height:29px;border-radius:10px;background:rgba(255,255,255,.54);color:#244b6c;font-style:normal;font-size:.85rem}
+    #hr-view .dhr-dashboard-tile h3{margin:0;color:#173b55;font-size:1.02rem}.dhr-dashboard-tile .dhr-note{margin:7px 0 0;background:transparent;color:#486b7e;line-height:1.7;padding:0}
+    #hr-view .dhr-tile-pulse{justify-content:space-between;background:#b9e3d8;color:#173b55}.dhr-tile-pulse:after{content:'';position:absolute;left:34px;top:44px;width:92px;height:92px;border:7px solid rgba(38,113,104,.14);border-left-color:#2a776d;border-radius:50%;z-index:0}
+    #hr-view .dhr-tile-pulse .dhr-tile-head{color:#2c6e67}.dhr-tile-pulse .dhr-tile-head i{color:#29685f}
+    #hr-view .dhr-pulse-main{display:grid;gap:2px;margin:4px 0 16px}.dhr-pulse-main b{font-size:3.35rem;line-height:.95;color:#174e59}.dhr-pulse-main span{font-size:.82rem;color:#2d6c6d}
+    #hr-view .dhr-pulse-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dhr-pulse-row span{display:grid;gap:4px;padding:10px 0;border-top:1px solid rgba(31,96,92,.2);color:#2f6d69;font-size:.68rem}.dhr-pulse-row b{font-size:.95rem;color:#174e59}
+    #hr-view .dhr-tile-pulse>small,#hr-view .dhr-tile-contractors>small{margin-top:auto;padding-top:13px;color:#3b7272;font-size:.68rem}
+    #hr-view .dhr-tile-hist{background:#dbe7f8}.dhr-tile-hist:before{background:rgba(108,137,195,.16)}.dhr-tile-hist .dhr-tile-head{color:#476995}.dhr-tile-hist .dhr-chart{flex:1;min-height:130px;margin-top:8px;border-color:rgba(67,101,154,.16);background:repeating-linear-gradient(to top,transparent 0,transparent 39px,rgba(74,108,160,.12) 40px,rgba(74,108,160,.12) 41px)}.dhr-tile-hist .dhr-bar i{background:linear-gradient(180deg,#426896,#91acd0)}
+    #hr-view .dhr-tile-contractors{background:#f8d7c6}.dhr-tile-contractors:before{background:rgba(191,94,63,.12)}.dhr-tile-contractors .dhr-tile-head{color:#965342}.dhr-tile-contractors .dhr-subcontractors{margin-top:10px}.dhr-tile-contractors .dhr-subcontractors>div{padding:9px 0;border-color:rgba(129,72,56,.15)}.dhr-tile-contractors .dhr-subcontractors b{color:#633c35}.dhr-tile-contractors .dhr-subcontractors span{color:#8e665c}
+    #hr-view .dhr-tile-org{justify-content:center;background:#e8ddf2}.dhr-tile-org:before{background:rgba(118,72,150,.13)}.dhr-tile-org summary span{gap:7px}.dhr-tile-org summary em{color:#75548e;font-size:.68rem;font-style:normal;font-weight:800}.dhr-tile-org summary b{color:#4b3560;font-size:1.08rem}.dhr-tile-org summary small{color:#715a81;line-height:1.6}.dhr-tile-org summary i{background:rgba(255,255,255,.54);color:#573d6b}
+    #hr-view .dhr-dashboard-org[open]{padding-bottom:23px;background:#fff}.dhr-dashboard-org[open] summary{padding-bottom:17px;border-bottom:1px solid #e2ebf0}.dhr-dashboard-org[open] .dhr-org-chart{margin-top:10px}
     @media(max-width:720px){#hr-view .dhr-dashboard-four{grid-template-columns:1fr}#hr-view .dhr-dashboard-org[open]{grid-column:auto}}
   `;
   document.head.append(style);
