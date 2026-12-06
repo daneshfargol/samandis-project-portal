@@ -290,3 +290,20 @@
   const initDemo = () => { const view = document.querySelector('#hr-view'); if (!view || view.dataset.demoReady) return; view.dataset.demoReady = 'true'; const styleNode = document.createElement('style'); styleNode.textContent = style; document.head.append(styleNode); const pane = view.querySelector('.module-pane') || view; pane.innerHTML = `<div class="section-hero"><h1>منابع انسانی</h1><p>مدیریت آزمایشی پرسنل، تردد، کارکرد، قرارداد و آموزش‌های تخصصی پروژه.</p></div><div class="dhr"></div><footer class="section-footer">نسخه دمو · داده‌ها فقط در مرورگر شما ذخیره می‌شوند.</footer>`; const rail = view.querySelector('.local-rail'); const railMap=['dashboard','personnel','attendance','work','contracts']; const railIcons=['⌂','◌','◷','◴','▣']; if (rail) { const persisted = localStorage.getItem('samandis.hr.rail.collapsed') === 'true'; view.classList.toggle('hr-rail-collapsed', persisted); const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'hr-rail-toggle'; toggle.title = 'باز و بسته کردن سایدبار'; toggle.setAttribute('aria-label', 'باز و بسته کردن سایدبار'); toggle.textContent = '‹'; rail.prepend(toggle); toggle.addEventListener('click', () => { view.classList.toggle('hr-rail-collapsed'); localStorage.setItem('samandis.hr.rail.collapsed', String(view.classList.contains('hr-rail-collapsed'))); }); rail.querySelectorAll('.local-rail-link').forEach((button,index)=>{ const label = button.textContent.trim(); button.innerHTML = `<i class="hr-rail-icon" aria-hidden="true">${railIcons[index] || '•'}</i><span class="hr-rail-label">${label}</span>`; button.title = label; button.addEventListener('click',()=>{ currentPage.value=railMap[index] || 'dashboard'; renderPage(); }); }); } renderPage(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDemo); else setTimeout(initDemo, 0);
 })();
+
+/* Connected rail geometry, scoped to the HR demo only. */
+(() => {
+  const inject = () => {
+    if (document.querySelector('#hr-rail-geometry')) return;
+    const style = document.createElement('style');
+    style.id = 'hr-rail-geometry';
+    style.textContent = `
+      #hr-view.has-local-rail.is-active>.local-rail .local-rail-list{gap:2px;margin-left:-16px;padding-left:16px}
+      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link{min-height:44px;margin-left:0;padding-left:12px;border-radius:16px 0 0 16px}
+      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active{margin-left:-16px;padding-left:28px;border-radius:0 16px 16px 0;box-shadow:none}
+      #hr-view.hr-rail-collapsed .local-rail-link{margin-left:0!important;padding:10px 0!important;border-radius:14px!important}
+    `;
+    document.head.append(style);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inject); else inject();
+})();
