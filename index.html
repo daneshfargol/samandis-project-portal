@@ -153,6 +153,16 @@ body.portal-body:has(.section-space.is-active) #portal-home .portal-main{display
 body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:#315d7e!important;border-radius:0 0 20px 20px!important}
 body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{background:#315d7e!important;border-radius:20px 0 0 20px!important}
 body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0 20px 20px 0!important}
+/* Dashboard needs the room, not a repeated page heading. */
+#hr-view .module-pane:has(.dhr-dashboard-four)>.section-hero{display:none!important}
+#hr-view .dhr:has(.dhr-dashboard-four){flex:0 0 auto!important;padding:16px 22px 0!important;overflow:hidden!important}
+#hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-four{
+  flex:none!important;
+  height:clamp(460px,calc(100vh - 168px),620px)!important;
+  grid-template-rows:repeat(2,minmax(0,1fr))!important;
+  align-content:start!important;
+}
+#hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-tile{min-height:0!important}
   </style>
   <script src="hr-v1.js"></script>
   <script>
