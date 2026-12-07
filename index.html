@@ -138,6 +138,10 @@ body.portal-body{padding:0!important}
 .portal-content .portal-nav{border-radius:0!important}
 .section-space{max-width:none!important;border-radius:0!important;box-shadow:none!important}
 .section-space.has-local-rail.is-active{width:100%!important;max-width:none!important;margin:0!important}
+/* A module replaces the home canvas instead of being laid out beneath its empty space. */
+body.portal-body:has(.section-space.is-active) #portal-home{height:88px!important;min-height:0!important;overflow:visible!important}
+body.portal-body:has(.section-space.is-active) #portal-home .portal-hero,
+body.portal-body:has(.section-space.is-active) #portal-home .portal-main{display:none!important}
   </style>
   <script src="hr-v1.js"></script>
 </body>
