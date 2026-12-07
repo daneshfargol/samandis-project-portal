@@ -93,6 +93,14 @@
     #hr-view .dhr-unit-overview .dhr-unit-list>div{padding:8px 12px!important}
     #hr-view .dhr-tile-contractors .dhr-subcontractors{margin-top:4px!important}
     #hr-view .dhr-tile-contractors .dhr-subcontractors>div{padding:5px 0!important}
+/* HR workspace: use the page width without forcing a second screen of empty canvas. */
+#hr-view.section-space.has-local-rail.is-active{
+  width:calc(100% + 40px)!important;
+  min-height:0!important;
+  margin:0 -20px!important;
+}
+#hr-view.has-local-rail.is-active>.module-pane,
+#hr-view.has-local-rail.is-active>.local-rail{min-height:0!important}
   </style>
   <script src="hr-v1.js"></script>
 </body>
