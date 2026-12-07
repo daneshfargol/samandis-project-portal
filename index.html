@@ -149,6 +149,10 @@ body.portal-body:has(.section-space.is-active) #portal-home .portal-main{display
 #hr-view.has-local-rail.is-active>.local-rail{border-radius:20px 0 0 20px!important}
 .section-space.has-local-rail.is-active>.module-pane{border-radius:20px 0 0 20px!important}
 #hr-view.has-local-rail.is-active>.module-pane{border-radius:0 20px 20px 0!important}
+/* These selectors match the full-screen HR rules above, so the softer corners win. */
+body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:#315d7e!important;border-radius:0 0 20px 20px!important}
+body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{background:#315d7e!important;border-radius:20px 0 0 20px!important}
+body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0 20px 20px 0!important}
   </style>
   <script src="hr-v1.js"></script>
   <script>
