@@ -156,7 +156,13 @@ body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.modu
 /* Dashboard needs the room, not a repeated page heading. */
 #hr-view .module-pane:has(.dhr-dashboard-four)>.section-hero{display:none!important}
 #hr-view .dhr:has(.dhr-dashboard-four)>.dhr-top{display:none!important}
-#hr-view .dhr:has(.dhr-dashboard-four){flex:0 0 auto!important;padding:16px 22px 0!important;overflow:hidden!important}
+#hr-view .dhr:has(.dhr-dashboard-four){
+  flex:1 1 auto!important;
+  min-height:0!important;
+  padding:0 22px!important;
+  overflow:hidden!important;
+  justify-content:center!important;
+}
 #hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-four{
   flex:none!important;
   height:clamp(460px,calc(100vh - 168px),620px)!important;
