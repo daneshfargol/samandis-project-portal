@@ -132,6 +132,11 @@ body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.modu
   #hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-four{height:100%!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;overflow:hidden!important}
   #hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-tile{overflow:hidden!important}
 }
+/* Shared application canvas: every module uses the same edge-to-edge frame. */
+body.portal-body{padding:0!important}
+.portal{max-width:none!important;min-height:100vh!important;border-radius:0!important}
+.portal-content .portal-nav{border-radius:0!important}
+.section-space{max-width:none!important;border-radius:0!important;box-shadow:none!important}
   </style>
   <script src="hr-v1.js"></script>
 </body>
