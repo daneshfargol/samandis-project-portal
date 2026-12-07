@@ -142,6 +142,13 @@ body.portal-body{padding:0!important}
 body.portal-body:has(.section-space.is-active) #portal-home{height:88px!important;min-height:0!important;overflow:visible!important}
 body.portal-body:has(.section-space.is-active) #portal-home .portal-hero,
 body.portal-body:has(.section-space.is-active) #portal-home .portal-main{display:none!important}
+/* Shared chrome: one muted blue tone and soft geometry for headers and local rails. */
+:root{--app-chrome:#315d7e}
+.portal-content .portal-nav,.section-top{background:var(--app-chrome)!important;border-radius:0 0 20px 20px!important}
+.section-space.has-local-rail.is-active>.local-rail{background:var(--app-chrome)!important;border-radius:0 20px 20px 0!important}
+#hr-view.has-local-rail.is-active>.local-rail{border-radius:20px 0 0 20px!important}
+.section-space.has-local-rail.is-active>.module-pane{border-radius:20px 0 0 20px!important}
+#hr-view.has-local-rail.is-active>.module-pane{border-radius:0 20px 20px 0!important}
   </style>
   <script src="hr-v1.js"></script>
 </body>
