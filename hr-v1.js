@@ -370,7 +370,7 @@
     card.classList.add('dhr-calendar-tile');
     card.removeAttribute('role');
     card.removeAttribute('tabindex');
-    card.innerHTML = `<div class="dhr-tile-head"><span>۰۴ · رویدادهای پیش‌رو</span><button type="button" class="dhr-calendar-add" data-action="add-hr-event" aria-label="افزودن رویداد جدید">+</button></div><h3>تقویم رویدادهای منابع انسانی</h3><div class="dhr-calendar-list">${events.length ? events.slice(0,4).map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div><button type="button" class="dhr-calendar-all" data-action="all-hr-events">مشاهده همه رویدادها <span>←</span></button>`;
+    card.innerHTML = `<div class="dhr-tile-head"><span>۰۴ · رویدادهای پیش‌رو</span><button type="button" class="dhr-calendar-add" data-action="add-hr-event" aria-label="افزودن رویداد جدید">+</button></div><h3>تقویم رویدادهای منابع انسانی</h3><div class="dhr-calendar-list">${events.length ? events.slice(0,3).map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div><button type="button" class="dhr-calendar-all" data-action="all-hr-events">مشاهده همه رویدادها <span>←</span></button>`;
     card.querySelector('[data-action="add-hr-event"]')?.addEventListener('click', (event) => { event.stopPropagation(); openHrEvent(); });
     card.querySelector('[data-action="all-hr-events"]')?.addEventListener('click', (event) => { event.stopPropagation(); openAllHrEvents(); });
     card.querySelectorAll('[data-event-id]').forEach((button) => button.addEventListener('click', () => showHrEvent(state.hrEvents.find((item) => item.id === button.dataset.eventId))));
