@@ -112,6 +112,13 @@ body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.loca
 body.portal-body:has(#hr-view.is-active) #hr-view.section-space.has-local-rail.is-active,
 body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{min-height:calc(100vh - 88px)!important}
 body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0!important}
+/* Let the dashboard itself occupy the space that used to be an empty footer strip. */
+#hr-view.has-local-rail.is-active>.module-pane{display:flex!important;flex-direction:column}
+#hr-view.has-local-rail.is-active>.module-pane>.section-hero{flex:0 0 auto}
+#hr-view.has-local-rail.is-active>.module-pane>.section-footer{display:none!important}
+#hr-view .dhr:has(.dhr-dashboard-four){display:flex;flex:1 1 auto;min-height:0;flex-direction:column}
+#hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-four{flex:1 1 auto;min-height:0;grid-auto-rows:1fr}
+#hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-tile{height:auto!important;min-height:0!important}
   </style>
   <script src="hr-v1.js"></script>
 </body>
