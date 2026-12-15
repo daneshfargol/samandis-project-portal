@@ -268,9 +268,10 @@
       {id:'p7', code:'1007', name:'عرفان افشار', phone:'09120000007', discipline:'Planning & Project Control', position:'کارشناس کنترل پروژه', unit:'کنترل پروژه', type:'employee', started:'2025-07-01', ended:'', active:true}
     ],
     subcontractors: [
-      {id:'sc1', name:'ساتراپ / شیرین', scope:'اسکلت فلزی', status:'active', staff:[{name:'کامران رضایی',role:'سرپرست نصب',discipline:'سازه فلزی',status:'active'},{name:'محمد کریمی',role:'جوشکار',discipline:'اجرایی',status:'active'}]},
-      {id:'sc2', name:'ماندگار خاک', scope:'تاپ‌دان و گودبرداری', status:'active', staff:[{name:'رضا نعمتی',role:'سرپرست کارگاه',discipline:'عملیات خاکی',status:'active'},{name:'علی مرادی',role:'اپراتور',discipline:'عملیات خاکی',status:'active'}]},
-      {id:'sc3', name:'گرانطین', scope:'ژئوتکنیک', status:'review', staff:[{name:'دکتر کلانتری',role:'مسئول فنی',discipline:'ژئوتکنیک',status:'active'}]}
+      {id:'sc2', code:'SC-01', name:'ماندگار خاک سازه ایرانیان', scope:'تاپ‌دان و گودبرداری', discipline:'عملیات خاکی و گودبرداری', status:'active', staff:[{name:'رضا نعمتی',role:'سرپرست کارگاه',discipline:'عملیات خاکی',status:'active'},{name:'علی مرادی',role:'اپراتور',discipline:'عملیات خاکی',status:'active'}]},
+      {id:'sc1', code:'SC-02', name:'ساتراپ فلز ایرانیان', scope:'اسکلت فلزی', discipline:'سازه فلزی', status:'active', staff:[{name:'کامران رضایی',role:'سرپرست نصب',discipline:'سازه فلزی',status:'active'},{name:'محمد کریمی',role:'جوشکار',discipline:'اجرایی',status:'active'}]},
+      {id:'sc3', code:'SC-03', name:'گرانطین', scope:'ژئوتکنیک و آزمایشگاه', discipline:'ژئوتکنیک', status:'active', staff:[{name:'دکتر کلانتری',role:'مسئول فنی',discipline:'ژئوتکنیک',status:'active'}]},
+      {id:'sc4', code:'SC-04', name:'پایدار خاک الوند', scope:'پایدارسازی گود و سازه نگهبان', discipline:'مهندسی خاک و پی', status:'active', staff:[{name:'امیرحسین کریمی',role:'سرپرست اجرا',discipline:'عملیات خاکی',status:'active'}]}
     ],
     attendance: [
       {id:'a1', personId:'p1', date:TODAY, in:'07:47', out:'16:20', source:'manual', status:'normal', reason:''},
@@ -305,7 +306,18 @@
   state.personnel = personnelSeed.map((item) => ({...(state.personnel || []).find((saved) => saved.id === item.id), ...item}));
   state.units = [...new Set(['مدیریت', ...(state.units || [])])];
   const seedContractors = seed().subcontractors;
-  state.subcontractors = (state.subcontractors || seedContractors).map((contractor) => ({...contractor, staff: contractor.staff || seedContractors.find((item) => item.id === contractor.id)?.staff || []}));
+  const savedContractors = Array.isArray(state.subcontractors) ? state.subcontractors : [];
+  const seededMerged = seedContractors.map((item) => {
+    const saved = savedContractors.find((c) => c.id === item.id);
+    return {
+      ...saved,
+      ...item,
+      staff: saved?.staff?.length ? saved.staff : item.staff
+    };
+  });
+  const extraContractors = savedContractors.filter((c) => c.id && !seedContractors.some((item) => item.id === c.id));
+  state.subcontractors = [...seededMerged, ...extraContractors];
+  state.contractorDocuments = state.contractorDocuments || [];
   state.personnelDocuments = state.personnelDocuments || [];
   state.hrEvents = state.hrEvents || seed().hrEvents;
   const save = () => localStorage.setItem(STORE, JSON.stringify(state));
@@ -331,24 +343,54 @@
   const tabName = {dashboard:'داشبورد',personnel:'پرسنل',operations:'عملیات و کارکرد',records:'پرونده و توسعه',attendance:'تردد و شیفت',work:'کارکرد',leave:'مرخصی و مأموریت',contracts:'قرارداد و مدارک',training:'مرکز آموزش',organization:'ساختار سازمانی',subcontractors:'پیمانکاران جزء'};
   const tabs = () => `<nav class="dhr-tabs">${Object.entries(tabName).map(([key,label]) => `<button type="button" class="dhr-tab ${currentPage.value === key ? 'active' : ''}" data-page="${key}">${label}</button>`).join('')}</nav>`;
   const peopleOptions = (selected = '') => state.personnel.map((item) => `<option value="${item.id}" ${item.id === selected ? 'selected' : ''}>${esc(item.name)} · ${esc(item.code)}</option>`).join('');
+  const renderSubcontractorCards = (query = '') => (state.subcontractors || []).filter((item) => !query || `${item.name} ${item.code || ''} ${item.scope} ${item.discipline || ''}`.toLowerCase().includes(query.toLowerCase())).map((item) => {
+    const words = item.name.trim().split(/\s+/);
+    const initials = words.length >= 2 ? `${words[0][0]}${words[1][0]}` : item.name.slice(0, 2);
+    const docCount = (category) => (state.contractorDocuments || []).filter((doc) => doc.contractorId === item.id && doc.category === category).length;
+    const docBtn = (category, label) => `<button type="button" data-contractor-action="doc" data-id="${esc(item.id)}" data-category="${category}">${label}${docCount(category) ? ` · ${fa.format(docCount(category))}` : ''}</button>`;
+    const staffCount = (item.staff || []).length;
+    return `<article class="dhr-person-card"><div class="dhr-person-name"><span class="dhr-person-avatar">${esc(initials)}</span><span><b>${esc(item.name)}</b><small>کد ${esc(item.code || 'SC')} · ${badge(item.status === 'active' ? 'active' : 'pending')}</small></span></div><div class="dhr-person-meta"><b>${esc(item.scope)}</b><small>${esc(item.discipline || 'پیمانکار اجرایی')} · ${fa.format(staffCount)} نفر معرفی‌شده</small></div><div class="dhr-person-doc-actions"><button type="button" class="dhr-profile-action" data-contractor-action="detail" data-id="${esc(item.id)}">نفرات و جزئیات</button><span class="dhr-document-links">${docBtn('company','مدارک شرکت')}${docBtn('contract','قرارداد')}${docBtn('other','سایر اسناد')}</span></div></article>`;
+  }).join('') || `<div class="dhr-empty"><b>پیمانکاری پیدا نشد.</b>عبارت جست‌وجو را تغییر دهید یا پیمانکار جدیدی ثبت کنید.</div>`;
   const subcontractors = () => {
-    const rows = state.subcontractors || [{name:'ساتراپ / شیرین',scope:'اسکلت فلزی',status:'active',staff:[{name:'کامران رضایی',role:'سرپرست نصب',discipline:'سازه فلزی',status:'active'},{name:'محمد کریمی',role:'جوشکار',discipline:'اجرایی',status:'active'}]},{name:'ماندگار خاک',scope:'تاپ‌دان و گودبرداری',status:'active',staff:[{name:'رضا نعمتی',role:'سرپرست کارگاه',discipline:'عملیات خاکی',status:'active'}]},{name:'گرانطین',scope:'ژئوتکنیک',status:'review',staff:[{name:'دکتر کلانتری',role:'مسئول فنی',discipline:'ژئوتکنیک',status:'active'}]}];
-    return `<section class="dhr-panel"><div class="dhr-toolbar"><div><b>پیمانکاران جزء و نفرات معرفی‌شده</b><div class="dhr-note" style="margin:6px 0 0">نمای آزمایشی نیروهای معرفی‌شده از سوی هر پیمانکار.</div></div></div><div class="dhr-contractors-page">${rows.map((contractor) => `<article class="dhr-contractor-group"><header><div><b>${esc(contractor.name)}</b><span>${esc(contractor.scope)}</span></div>${badge(contractor.status === 'active' ? 'active' : 'pending')}</header><table class="dhr-table"><thead><tr><th>نام و نام خانوادگی</th><th>سمت</th><th>دیسیپلین</th><th>وضعیت</th></tr></thead><tbody>${(contractor.staff || []).map((member) => `<tr><td><b>${esc(member.name)}</b></td><td>${esc(member.role)}</td><td>${esc(member.discipline)}</td><td>${badge(member.status === 'active' ? 'active' : 'inactive')}</td></tr>`).join('') || '<tr><td colspan="4" class="dhr-empty">نیرویی برای این پیمانکار ثبت نشده است.</td></tr>'}</tbody></table></article>`).join('')}</div></section>`;
+    const rows = state.subcontractors || [];
+    return `<div class="dhr-panel"><div class="dhr-subpage-context"><i></i><span>فهرست پیمانکاران جزء:</span><b>پیمانکاران پروژه</b><span>· ${fa.format(rows.length)} شرکت ثبت‌شده</span></div><div class="dhr-toolbar"><div class="dhr-filter"><input class="dhr-input" id="modal-contractor-search" placeholder="جست‌وجو در پیمانکاران جزء"></div><button type="button" class="dhr-primary" data-modal-add-contractor>+ پیمانکار جدید</button></div><div class="dhr-person-list" id="modal-contractor-list">${renderSubcontractorCards()}</div></div>`;
   };
-  const dashboard = () => {
-    const people = activePeople(), rows = state.attendance.filter((item) => item.date === TODAY), present = rows.filter((item) => item.status === 'normal').length;
-    const unitCounts = state.units.map((unit) => ({unit,count:people.filter((item) => item.unit === unit).length})), max = Math.max(1, ...unitCounts.map((item) => item.count));
-    const subcontractors = state.subcontractors || [{name:'ساتراپ / شیرین',scope:'اسکلت فلزی',status:'active'},{name:'ماندگار خاک',scope:'تاپ‌دان و گودبرداری',status:'active'},{name:'گرانطین',scope:'ژئوتکنیک',status:'review'}];
+  const getDashboardMeta = () => {
+    const people = activePeople();
+    const subcontractorsList = state.subcontractors || seed().subcontractors;
+    const management = people.filter((item) => item.unit === 'مدیریت');
     const technical = people.filter((item) => item.unit === 'دفتر فنی');
     const control = people.filter((item) => item.unit === 'کنترل پروژه');
     const manager = people.find((item) => item.position === 'مدیر پروژه') || people[0];
     const siteSupervisor = people.find((item) => item.position.includes('سرپرست کارگاه'));
-    const management = people.filter((item) => item.unit === 'مدیریت');
-    const visibleUnits = [{unit:'واحد مدیریت',members:management},{unit:'واحد دفتر فنی',members:technical},{unit:'واحد کنترل پروژه',members:control},{unit:'پیمانکاران جزء',members:subcontractors.map((item) => ({position:item.scope,name:item.name}))}];
-    const projectUnits = [{name:'مدیریت',color:'#72568d'},{name:'دفتر فنی',color:'#357eab'},{name:'کنترل پروژه',color:'#319582'},{name:'پیمانکاران جزء',color:'#cf9d3f'}];
-    const projectDays = [{day:'شنبه',parts:[3,9,5,17]},{day:'یکشنبه',parts:[4,13,8,23]},{day:'دوشنبه',parts:[5,15,10,27]},{day:'سه‌شنبه',parts:[4,11,7,21]},{day:'چهارشنبه',parts:[6,18,12,32]},{day:'پنجشنبه',parts:[6,20,13,35]},{day:'جمعه',parts:[2,5,3,12]}].map(item=>({...item,value:item.parts.reduce((sum,value)=>sum+value,0)}));
-    const memberPreview = (members, empty = 'نیرویی ثبت نشده') => members.length ? members.map((item) => `<span><b>${esc(item.name)}</b><small>${esc(item.position)}</small></span>`).join('') : `<span><b>${empty}</b></span>`;
-    return `<div class="dhr-dashboard-four dhr-unit-cards"><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-project-histogram"><div class="dhr-tile-head"><span>۰۱ · پیشرفت روزانه</span><i>▥</i></div><h3>هیستوگرام پروژه</h3><p class="dhr-note">سهم هر واحد در پیشرفت روزانه · دادهٔ نمایشی</p><div class="dhr-project-bars dhr-stacked-bars">${projectDays.map((item) => `<div><b>${fa.format(item.value)}٪</b><div class="dhr-project-stack" style="--v:${item.value}" role="img" aria-label="${item.day}: مجموع ${fa.format(item.value)} درصد؛ ${item.parts.map((value,i)=>projectUnits[i].name+' '+fa.format(value)+' واحد درصد').join('، ')}">${item.parts.map((value,i)=>`<span class="dhr-project-segment" style="height:${value/item.value*100}%;background:${projectUnits[i].color}" title="${projectUnits[i].name}: ${fa.format(value)} واحد درصد" aria-label="${projectUnits[i].name}: ${fa.format(value)} واحد درصد">${value>=9?fa.format(value):''}</span>`).join('')}</div><span>${item.day}</span></div>`).join('')}</div><div class="dhr-project-legend" aria-label="راهنمای رنگ واحدها">${projectUnits.map(unit=>`<span><i style="background:${unit.color}"></i>${unit.name}</span>`).join('')}</div></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-unit-management"><div class="dhr-tile-head"><span>۰۲ · ساختار سازمانی</span><i>⌘</i></div><h3>چارت سازمانی پروژه</h3><div class="dhr-mini-org"><div class="dhr-mini-lead"><small>مدیر پروژه</small><b>${esc(manager?.name || 'برای تکمیل')}</b></div><div class="dhr-mini-supervisor"><small>سرپرست کارگاه</small><b>${esc(siteSupervisor?.name || 'برای تکمیل')}</b></div><div class="dhr-mini-units">${visibleUnits.map(({unit,members}) => `<div class="dhr-mini-unit"><b>${esc(unit.replace('واحد ',''))}</b><span>${esc(members[0]?.name || 'برای تکمیل')}</span></div>`).join('')}</div></div><small>نمای کلی واحدها و نفرات کلیدی</small></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-unit-overview"><div class="dhr-tile-head"><span>۰۳ · نمای واحدها</span><i>▤</i></div><h3>واحدهای پروژه</h3><div class="dhr-unit-list">${visibleUnits.map(({unit,members}) => `<div><b>${esc(unit.replace('واحد ',''))}</b><span>${fa.format(members.length)}</span></div>`).join('')}</div><small>تعداد نفرات ثبت‌شده در هر واحد</small></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-tile-contractors"><div class="dhr-tile-head"><span>۰۴ · ظرفیت اجرایی</span><i>⌘</i></div><h3>پیمانکاران جزء</h3><p class="dhr-note">${fa.format(subcontractors.length)} پیمانکار ثبت‌شده در پروژه</p><div class="dhr-subcontractors">${subcontractors.map((item) => `<div><b>${esc(item.name)}</b><span>${esc(item.scope)}</span>${badge(item.status === 'active' ? 'active' : 'pending')}</div>`).join('') || '<p class="dhr-empty">پیمانکار جزء ثبت نشده است.</p>'}</div><small>برای دیدن نفرات هر پیمانکار کلیک کنید</small></section></div>`;
+    const visibleUnits = [
+      { key: '__management', unit: 'واحد مدیریت', members: management },
+      { key: 'دفتر فنی', unit: 'واحد دفتر فنی', members: technical },
+      { key: 'کنترل پروژه', unit: 'واحد کنترل پروژه', members: control },
+      { key: 'subcontractors', unit: 'پیمانکاران جزء', members: subcontractorsList.map((item) => ({ position: item.scope, name: item.name })) }
+    ];
+    const projectUnits = [
+      { name: 'مدیریت', color: '#72568d' },
+      { name: 'دفتر فنی', color: '#357eab' },
+      { name: 'کنترل پروژه', color: '#319582' },
+      { name: 'پیمانکاران جزء', color: '#cf9d3f' }
+    ];
+    const projectDays = [
+      { day: 'شنبه', parts: [3, 9, 5, 17] },
+      { day: 'یکشنبه', parts: [4, 13, 8, 23] },
+      { day: 'دوشنبه', parts: [5, 15, 10, 27] },
+      { day: 'سه‌شنبه', parts: [4, 11, 7, 21] },
+      { day: 'چهارشنبه', parts: [6, 18, 12, 32] },
+      { day: 'پنجشنبه', parts: [6, 20, 13, 35] },
+      { day: 'جمعه', parts: [2, 5, 3, 12] }
+    ].map((item) => ({ ...item, value: item.parts.reduce((sum, v) => sum + v, 0) }));
+    return { people, subcontractorsList, management, technical, control, manager, siteSupervisor, visibleUnits, projectUnits, projectDays };
+  };
+
+  const dashboard = () => {
+    const { manager, siteSupervisor, visibleUnits, projectUnits, projectDays } = getDashboardMeta();
+    const events = sortedEvents();
+    return `<div class="dhr-dashboard-four dhr-unit-cards"><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-project-histogram" role="button" tabindex="0"><div class="dhr-tile-head"><span>۰۱ · پیشرفت روزانه</span><i>▥</i></div><h3>هیستوگرام پروژه</h3><p class="dhr-note">سهم هر واحد در پیشرفت روزانه · دادهٔ نمایشی</p><div class="dhr-project-bars dhr-stacked-bars">${projectDays.map((item) => `<div data-hist-day="${item.day}"><b>${fa.format(item.value)}٪</b><div class="dhr-project-stack" style="--v:${item.value}" role="img" aria-label="${item.day}: مجموع ${fa.format(item.value)} درصد؛ ${item.parts.map((value,i)=>projectUnits[i].name+' '+fa.format(value)+' واحد درصد').join('، ')}">${item.parts.map((value,i)=>`<span class="dhr-project-segment" style="height:${value/item.value*100}%;background:${projectUnits[i].color}" title="${projectUnits[i].name}: ${fa.format(value)} واحد درصد" aria-label="${projectUnits[i].name}: ${fa.format(value)} واحد درصد">${value>=9?fa.format(value):''}</span>`).join('')}</div><span>${item.day}</span></div>`).join('')}</div><div class="dhr-project-legend" aria-label="راهنمای رنگ واحدها">${projectUnits.map(unit=>`<span><i style="background:${unit.color}"></i>${unit.name}</span>`).join('')}</div></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-unit-management" role="button" tabindex="0"><div class="dhr-tile-head"><span>۰۲ · ساختار سازمانی</span><i>⌘</i></div><h3>چارت سازمانی پروژه</h3><div class="dhr-mini-org"><div class="dhr-mini-lead"><small>مدیر پروژه</small><b>${esc(manager?.name || 'برای تکمیل')}</b></div><div class="dhr-mini-supervisor"><small>سرپرست کارگاه</small><b>${esc(siteSupervisor?.name || 'برای تکمیل')}</b></div><div class="dhr-mini-units">${visibleUnits.map(({key,unit,members}) => `<div class="dhr-mini-unit" data-org-unit="${esc(key)}"><b>${esc(unit.replace('واحد ',''))}</b><span>${esc(members[0]?.name || 'برای تکمیل')}</span></div>`).join('')}</div></div><small>نمای کلی واحدها و نفرات کلیدی</small></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-unit-overview"><div class="dhr-tile-head"><span>۰۳ · نمای واحدها</span><i>▤</i></div><h3>واحدهای پروژه</h3><div class="dhr-unit-list">${visibleUnits.map(({unit,members}) => `<div><b>${esc(unit.replace('واحد ',''))}</b><span>${fa.format(members.length)}</span></div>`).join('')}</div><small>تعداد نفرات ثبت‌شده در هر واحد</small></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-calendar-tile" role="button" tabindex="0"><div class="dhr-tile-head"><span>۰۴ · رویدادهای پیش‌رو</span><button type="button" class="dhr-calendar-add" data-action="add-hr-event" aria-label="افزودن رویداد جدید">+</button></div><h3>تقویم رویدادهای منابع انسانی</h3><div class="dhr-calendar-list">${events.length ? events.slice(0,3).map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div><button type="button" class="dhr-calendar-all" data-action="all-hr-events">مشاهده همه رویدادها <span>←</span></button></section></div>`;
   };
   const personnelScopeName = () => personnelScope.value === '__management' ? 'واحد مدیریت' : personnelScope.value;
   const personnel = () => { const scope = personnelScopeName(); return `<section class="dhr-panel">${scope ? `<div class="dhr-subpage-context"><i></i><span>فهرست پرسنل:</span><b>${esc(scope)}</b><span>· افراد این واحد</span></div>` : ''}<div class="dhr-toolbar"><div class="dhr-filter"><input class="dhr-input" id="person-search" placeholder="جست‌وجوی نام، کد یا تخصص">${scope ? '' : `<select class="dhr-input" id="person-filter"><option value="">همه واحدها</option><option value="__management">مدیریت</option>${state.units.map((unit) => `<option>${esc(unit)}</option>`).join('')}</select>`}</div><button class="dhr-primary" data-action="add-person">+ پرسنل جدید</button></div><div class="dhr-person-list" id="person-list">${renderPersonnelCards('',personnelScope.value)}</div></section>`; };
@@ -364,8 +406,217 @@
   const records = () => { const views = {contracts,training,organization}; return `${workspaceTabs('records',[['contracts','قرارداد و مدارک'],['training','آموزش و توسعه'],['organization','ساختار سازمانی']])}<div class="dhr-section-caption">پرونده‌های همکاری، سوابق تخصصی و ساختار تیم پروژه در یک بخش.</div>${views[workspace.records]()}`; };
   const organization = () => `<section class="dhr-panel dhr-card"><div class="dhr-toolbar"><b>ساختار سازمانی پروژه</b><button class="dhr-primary" data-action="add-unit">+ واحد جدید</button></div><div class="dhr-org">${state.units.map((unit) => { const members = state.personnel.filter((item) => item.unit === unit); return `<div class="dhr-org-unit"><b>${esc(unit)}</b><div>${members.map((member) => `<span>${esc(member.position)} · ${esc(member.name)}</span>`).join('') || '<span>بدون پرسنل</span>'}</div></div>`; }).join('')}</div></section>`;
   const pageContent = (page = currentPage.value) => { const pages = {dashboard,subcontractors,personnel,operations,records,attendance,work,leave,contracts,training,organization}; return pages[page]?.() || ''; };
-  const renderPage = () => { const target = document.querySelector('#hr-view .dhr'); if (!target) return; const content = pageContent(); const scopedPersonnel = currentPage.value === 'personnel' && personnelScopeName(); const title = scopedPersonnel ? `پرسنل · ${personnelScopeName()}` : tabName[currentPage.value]; const trail = currentPage.value === 'dashboard' ? '' : `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span>${scopedPersonnel ? `<span>${esc(personnelScopeName())}</span><span>‹</span>` : ''}<strong>${title}</strong></div>`; const description = currentPage.value === 'dashboard' ? 'نسخه آزمایشی · اطلاعات فقط در مرورگر شما ذخیره می‌شود.' : (scopedPersonnel ? 'فهرست پرسنل واحد انتخاب‌شده.' : `صفحه مستقل «${title}» در بخش منابع انسانی.`); target.innerHTML = `<div class="dhr-top"><div>${trail}<h2>${title}</h2><p>${description}</p></div><div class="dhr-actions"><button class="dhr-quiet" data-action="reset-demo">بازنشانی داده‌های دمو</button></div></div>${content}`; bind(target); };
-  const modal = (title, body, onSubmit, submit = 'ذخیره') => { let dialog = document.querySelector('#dhr-modal'); if (!dialog) { dialog = document.createElement('dialog'); dialog.id = 'dhr-modal'; document.body.append(dialog); } dialog.className = 'dhr-modal'; dialog.innerHTML = `<form method="dialog"><header><h3>${title}</h3><button class="dhr-close" value="cancel" type="submit">×</button></header>${body}<footer><button class="dhr-quiet" value="cancel" type="submit">انصراف</button><button class="dhr-primary" value="default" type="submit">${submit}</button></footer></form>`; dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); }; const form = dialog.querySelector('form'); form.addEventListener('submit', (event) => { if (event.submitter?.value === 'cancel') return; event.preventDefault(); const values = Object.fromEntries(new FormData(form)); const result = onSubmit(values, form); if (result !== false) { dialog.close(); renderPage(); } }); dialog.showModal(); };
+  const renderPage = () => { const target = document.querySelector('#hr-view .dhr'); if (!target) return; const content = pageContent(); const scopedPersonnel = currentPage.value === 'personnel' && personnelScopeName(); const title = scopedPersonnel ? `پرسنل · ${personnelScopeName()}` : tabName[currentPage.value]; const trail = currentPage.value === 'dashboard' ? '' : `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span>${scopedPersonnel ? `<span>${esc(personnelScopeName())}</span><span>‹</span>` : ''}<strong>${title}</strong></div>`; const description = currentPage.value === 'dashboard' ? 'نسخه آزمایشی · اطلاعات فقط در مرورگر شما ذخیره می‌شود.' : (scopedPersonnel ? 'فهرست پرسنل واحد انتخاب‌شده.' : `صفحه مستقل «${title}» در بخش منابع انسانی.`); const backBtn = currentPage.value === 'dashboard' ? '' : '<button type="button" class="dhr-back-btn" data-action="back-dashboard">→ بازگشت به داشبورد</button>'; target.innerHTML = `<div class="dhr-top"><div>${trail}<h2>${title}</h2><p>${description}</p></div><div class="dhr-actions">${backBtn}<button class="dhr-quiet" data-action="reset-demo">بازنشانی داده‌های دمو</button></div></div>${content}`; bind(target); };
+  const modalStack = [];
+  let activeModalReopen = null;
+  const pushModalBack = () => { if (activeModalReopen) modalStack.push(activeModalReopen); };
+  const goModalBack = () => {
+    const prev = modalStack.pop();
+    if (prev) prev({ fromBack: true });
+    else {
+      activeModalReopen = null;
+      document.querySelector('#dhr-modal[open]')?.close();
+    }
+  };
+  const modal = (title, body, onSubmit, submit = 'ذخیره', opts = {}) => {
+    let dialog = document.querySelector('#dhr-modal');
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.id = 'dhr-modal';
+      document.body.append(dialog);
+      dialog.addEventListener('close', () => {
+        modalStack.length = 0;
+        activeModalReopen = null;
+      });
+    }
+    if (!opts.fromBack && !opts.keepStack) modalStack.length = 0;
+    activeModalReopen = opts.reopen || null;
+    dialog.className = 'dhr-modal dhr-modal-unified';
+    const content = `<div class="dhr-workspace-modal-body">${body}</div>`;
+    const backBtn = modalStack.length ? '<button type="button" class="dhr-back-btn" data-dhr-back>→ بازگشت</button>' : '';
+    const cancelBtn = opts.hideCancel ? '' : '<button class="dhr-quiet" value="cancel" type="button" data-dhr-cancel>انصراف</button>';
+    dialog.innerHTML = `<form method="dialog"><header><div class="dhr-modal-head-right">${backBtn}<h3>${title}</h3></div><button class="dhr-close" value="cancel" type="button" data-dhr-cancel aria-label="بستن">×</button></header>${content}<footer>${cancelBtn}<button class="dhr-primary" value="default" type="submit">${submit}</button></footer></form>`;
+    dialog.querySelectorAll('[data-dhr-back]').forEach((btn) => btn.addEventListener('click', goModalBack));
+    dialog.querySelectorAll('[data-dhr-cancel]').forEach((btn) => btn.addEventListener('click', () => dialog.close()));
+    dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
+    const form = dialog.querySelector('form');
+    form.addEventListener('submit', (event) => {
+      if (event.submitter?.value === 'cancel') return;
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form));
+      const result = onSubmit(values, form);
+      if (result !== false) {
+        if (modalStack.length && submit !== 'بستن') {
+          const prev = modalStack.pop();
+          renderPage();
+          prev({ fromBack: true });
+        } else {
+          dialog.close();
+          renderPage();
+        }
+      }
+    });
+    if (!dialog.open) dialog.showModal();
+    return dialog;
+  };
+  const openHistogramModal = (selectedDay = '') => {
+    const { projectUnits, projectDays } = getDashboardMeta();
+    const activeDay = projectDays.find((item) => item.day === selectedDay) || null;
+    const peak = projectDays.reduce((best, item) => (item.value > best.value ? item : best), projectDays[0]);
+    const avg = Math.round(projectDays.reduce((sum, item) => sum + item.value, 0) / projectDays.length);
+    const body = `
+      <div class="dhr-subpage-context"><i></i><span>گزارش پیشرفت روزانه به تفکیک واحد</span> · <b>${activeDay ? `روز انتخاب‌شده: ${esc(activeDay.day)}` : 'نمای هفتگی (دادهٔ نمایشی)'}</b></div>
+      <div class="dhr-hist-summary">
+        <div class="dhr-stat"><b>${fa.format(activeDay ? activeDay.value : peak.value)}٪</b><span>${activeDay ? `مجموع پیشرفت ${esc(activeDay.day)}` : `بیشترین ثبت (${esc(peak.day)})`}</span></div>
+        <div class="dhr-stat"><b>${fa.format(avg)}٪</b><span>میانگین روزانه هفته</span></div>
+        <div class="dhr-stat"><b>${fa.format(projectUnits.length)}</b><span>واحدهای فعال در محاسبه</span></div>
+      </div>
+      <table class="dhr-table">
+        <thead>
+          <tr>
+            <th>روز هفته</th>
+            ${projectUnits.map((u) => `<th><span class="dhr-hist-legend-dot" style="background:${u.color}"></span>${esc(u.name)}</th>`).join('')}
+            <th>مجموع</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${projectDays.map((item) => `
+            <tr class="dhr-hist-row ${activeDay && activeDay.day === item.day ? 'is-selected' : ''}">
+              <td><b>${esc(item.day)}</b></td>
+              ${item.parts.map((val) => `<td>${fa.format(val)}٪</td>`).join('')}
+              <td><b>${fa.format(item.value)}٪</b></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+    modal('هیستوگرام پیشرفت روزانه پروژه', body, () => true, 'بستن', { wide: true, hideCancel: true });
+  };
+  const openOrgChartModal = (selectedUnitKey = '') => {
+    const { manager, siteSupervisor, visibleUnits } = getDashboardMeta();
+    const body = `
+      <div class="dhr-subpage-context"><i></i><span>ساختار سلسله‌مراتبی و واحدهای فعال پروژه دارایی تهران</span></div>
+      <div class="dhr-org-visual">
+        <div class="dhr-org-level">
+          <div class="dhr-org-node"><span>مدیر پروژه</span><b>${esc(manager?.name || 'تعیین نشده')}</b></div>
+          <div class="dhr-org-connector"></div>
+          <div class="dhr-org-node site"><span>سرپرست کارگاه</span><b>${esc(siteSupervisor?.name || 'تعیین نشده')}</b></div>
+          <div class="dhr-org-connector"></div>
+        </div>
+        <div class="dhr-org-units">
+          ${visibleUnits.map(({ key, unit, members }) => `
+            <div class="dhr-org-unit-node ${selectedUnitKey && selectedUnitKey === key ? 'is-highlighted' : ''}">
+              <strong>${esc(unit.replace('واحد ', ''))}</strong>
+              ${members.length ? members.map((m) => `<div class="dhr-org-person"><b>${esc(m.name)}</b><small>${esc(m.position || '')}</small></div>`).join('') : '<div class="dhr-org-person"><small>نیرویی ثبت نشده</small></div>'}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    modal('چارت سازمانی پروژه', body, () => true, 'بستن', { wide: true, hideCancel: true });
+  };
+  const findContractor = (id) => (state.subcontractors || []).find((item) => item.id === id);
+  const openSubcontractorForm = (record = null, opts = {}) => modal(record ? `ویرایش پیمانکار · ${esc(record.name)}` : 'ثبت پیمانکار جزء جدید', `<div class="dhr-form">${field('code','کد پیمانکار',record?.code || `SC-0${(state.subcontractors || []).length + 1}`)}${field('name','نام شرکت / پیمانکار',record?.name || '')}${field('scope','زمینه فعالیت',record?.scope || '')}${field('discipline','دیسیپلین تخصصی',record?.discipline || '')}${selectField('status','وضعیت',[['active','فعال'],['review','در انتظار بررسی']],record?.status || 'active')}</div>`, (values) => {
+    if (!values.name || !values.scope) { toast('نام شرکت و زمینه فعالیت را وارد کنید.'); return false; }
+    if (record) Object.assign(record, values);
+    else state.subcontractors.push({ id: uid(), ...values, staff: [] });
+    save();
+    toast('اطلاعات پیمانکار ذخیره شد.');
+  }, 'ذخیره', { ...opts, reopen: (o) => openSubcontractorForm(record ? findContractor(record.id) : null, o) });
+  const openSubcontractorStaffForm = (contractor, opts = {}) => modal(`افزودن نیرو · ${esc(contractor.name)}`, `<div class="dhr-form">${field('name','نام و نام خانوادگی','')}${field('role','سمت در پروژه','')}${field('discipline','دیسیپلین / تخصص',contractor.discipline || '')}${selectField('status','وضعیت',[['active','فعال'],['inactive','غیرفعال']],'active')}</div>`, (values) => {
+    if (!values.name || !values.role) { toast('نام و سمت نیرو را وارد کنید.'); return false; }
+    contractor.staff = contractor.staff || [];
+    contractor.staff.push(values);
+    save();
+    toast('نیروی جدید به فهرست پیمانکار اضافه شد.');
+  }, 'افزودن نیرو', { ...opts, reopen: (o) => openSubcontractorStaffForm(findContractor(contractor.id) || contractor, o) });
+  const openSubcontractorDocument = (contractor, category, opts = {}) => {
+    const labels = { company: 'مدارک شرکت', contract: 'قرارداد پیمانکار', other: 'سایر اسناد مربوطه' };
+    const docs = (state.contractorDocuments || []).filter((item) => item.contractorId === contractor.id && item.category === category);
+    modal(`${labels[category]} · ${esc(contractor.name)}`, `<div class="dhr-note">فایل انتخاب‌شده در نسخه دمو به‌صورت نام و مشخصات فایل در مرورگر ذخیره می‌شود.</div><div class="dhr-form"><div class="dhr-field full"><label>انتخاب فایل</label><input name="file" type="file" required></div><div class="dhr-field full"><label>توضیح (اختیاری)</label><textarea name="note" placeholder="مثلاً قرارداد امضاشده، گواهی صلاحیت یا بیمه‌نامه"></textarea></div></div>${docs.length ? `<div class="dhr-note" style="margin-top:14px"><b>فایل‌های ثبت‌شده</b><br>${docs.map((item) => `• ${esc(item.name)}${item.note ? ` · ${esc(item.note)}` : ''}`).join('<br>')}</div>` : '<div class="dhr-note" style="margin-top:14px">هنوز فایلی در این دسته ثبت نشده است.</div>'}`, (values, form) => {
+      const file = form.querySelector('[name="file"]').files[0];
+      if (!file) { toast('یک فایل انتخاب کنید.'); return false; }
+      state.contractorDocuments.push({ id: uid(), contractorId: contractor.id, category, name: file.name, size: file.size, note: values.note || '', savedAt: new Date().toISOString() });
+      save();
+      toast('فایل در داده‌های دمو ثبت شد.');
+    }, 'ثبت فایل', { ...opts, reopen: (o) => openSubcontractorDocument(findContractor(contractor.id) || contractor, category, o) });
+  };
+  const openSubcontractorDetail = (contractor, opts = {}) => {
+    if (!contractor) return;
+    const staff = contractor.staff || [];
+    const body = `
+      <div class="dhr-note"><b>${esc(contractor.scope)}</b> · ${esc(contractor.discipline || 'پیمانکار اجرایی')} · کد ${esc(contractor.code || 'SC')}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0">
+        <h4 style="margin:0;color:#1d496b">نفرات معرفی‌شده (${fa.format(staff.length)} نفر)</h4>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="dhr-quiet" data-edit-contractor="${esc(contractor.id)}">ویرایش اطلاعات</button>
+          <button type="button" class="dhr-primary" data-add-contractor-staff="${esc(contractor.id)}">+ افزودن نیرو</button>
+        </div>
+      </div>
+      <table class="dhr-table">
+        <thead><tr><th>نام و نام خانوادگی</th><th>سمت</th><th>دیسیپلین</th><th>وضعیت</th></tr></thead>
+        <tbody>${staff.length ? staff.map((m) => `<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.role)}</td><td>${esc(m.discipline)}</td><td>${badge(m.status === 'active' ? 'active' : 'inactive')}</td></tr>`).join('') : '<tr><td colspan="4" class="dhr-empty">نیرویی برای این پیمانکار ثبت نشده است.</td></tr>'}</tbody>
+      </table>
+    `;
+    const dialog = modal(`پیمانکار جزء · ${esc(contractor.name)}`, body, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => openSubcontractorDetail(findContractor(contractor.id) || contractor, o) });
+    dialog.querySelector('[data-edit-contractor]')?.addEventListener('click', () => {
+      pushModalBack();
+      openSubcontractorForm(contractor, { keepStack: true });
+    });
+    dialog.querySelector('[data-add-contractor-staff]')?.addEventListener('click', () => {
+      pushModalBack();
+      openSubcontractorStaffForm(contractor, { keepStack: true });
+    });
+  };
+  const openUnitModal = (target, opts = {}) => {
+    if (target === 'subcontractors') {
+      const dialog = modal('پیمانکاران جزء پروژه', subcontractors(), () => true, 'بستن', { wide: true, hideCancel: true, ...opts, reopen: (o) => openUnitModal(target, o) });
+      dialog.querySelector('#modal-contractor-search')?.addEventListener('input', (event) => {
+        dialog.querySelector('#modal-contractor-list').innerHTML = renderSubcontractorCards(event.target.value);
+      });
+      dialog.querySelector('[data-modal-add-contractor]')?.addEventListener('click', () => {
+        pushModalBack();
+        openSubcontractorForm(null, { keepStack: true });
+      });
+      dialog.querySelector('#modal-contractor-list')?.addEventListener('click', (event) => {
+        const btn = event.target.closest('button[data-contractor-action]');
+        if (!btn) return;
+        const contractor = findContractor(btn.dataset.id);
+        if (!contractor) return;
+        pushModalBack();
+        if (btn.dataset.contractorAction === 'detail') openSubcontractorDetail(contractor, { keepStack: true });
+        if (btn.dataset.contractorAction === 'doc') openSubcontractorDocument(contractor, btn.dataset.category, { keepStack: true });
+      });
+      return;
+    }
+    const label = target === '__management' ? 'مدیریت' : target;
+    const count = state.personnel.filter((item) => (target === '__management' ? item.unit === 'مدیریت' : item.unit === target)).length;
+    const body = `
+      <div class="dhr-panel">
+        <div class="dhr-subpage-context"><i></i><span>فهرست پرسنل واحد:</span><b>${esc(label)}</b><span>· ${fa.format(count)} نفر ثبت‌شده</span></div>
+        <div class="dhr-toolbar">
+          <div class="dhr-filter"><input class="dhr-input" id="modal-person-search" placeholder="جست‌وجو در واحد ${esc(label)}"></div>
+          <button type="button" class="dhr-primary" data-modal-add-person="${esc(label)}">+ پرسنل جدید</button>
+        </div>
+        <div class="dhr-person-list" id="modal-person-list">${renderPersonnelCards('', target)}</div>
+      </div>
+    `;
+    const dialog = modal(`پرسنل · واحد ${label}`, body, () => true, 'بستن', { wide: true, hideCancel: true, ...opts, reopen: (o) => openUnitModal(target, o) });
+    dialog.querySelector('#modal-person-search')?.addEventListener('input', (event) => {
+      dialog.querySelector('#modal-person-list').innerHTML = renderPersonnelCards(event.target.value, target);
+    });
+    dialog.querySelector('[data-modal-add-person]')?.addEventListener('click', () => {
+      pushModalBack();
+      openPerson(null, label, { keepStack: true });
+    });
+    dialog.querySelector('#modal-person-list')?.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-action]');
+      if (!btn) return;
+      pushModalBack();
+      if (btn.dataset.action === 'profile') profile(person(btn.dataset.id), { keepStack: true });
+      if (btn.dataset.action === 'person-document') openPersonDocument(person(btn.dataset.id), btn.dataset.category, { keepStack: true });
+    });
+  };
   const openWorkspacePanel = (page) => {
     document.querySelector('#dhr-modal[open]')?.close();
     if (!page || page === 'dashboard') personnelScope.value = '';
@@ -386,20 +637,22 @@
     card.innerHTML = `<div class="dhr-tile-head"><span>۰۴ · رویدادهای پیش‌رو</span><button type="button" class="dhr-calendar-add" data-action="add-hr-event" aria-label="افزودن رویداد جدید">+</button></div><h3>تقویم رویدادهای منابع انسانی</h3><div class="dhr-calendar-list">${events.length ? events.slice(0,3).map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div><button type="button" class="dhr-calendar-all" data-action="all-hr-events">مشاهده همه رویدادها <span>←</span></button>`;
     card.querySelector('[data-action="add-hr-event"]')?.addEventListener('click', (event) => { event.stopPropagation(); openHrEvent(); });
     card.querySelector('[data-action="all-hr-events"]')?.addEventListener('click', (event) => { event.stopPropagation(); openAllHrEvents(); });
-    card.querySelectorAll('[data-event-id]').forEach((button) => button.addEventListener('click', () => showHrEvent(state.hrEvents.find((item) => item.id === button.dataset.eventId))));
+    card.querySelectorAll('[data-event-id]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); showHrEvent(state.hrEvents.find((item) => item.id === button.dataset.eventId)); }));
+    card.onclick = () => openAllHrEvents();
+    card.onkeydown = (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openAllHrEvents(); } };
   };
-  const openHrEvent = (record) => modal(record ? 'ویرایش رویداد منابع انسانی' : 'افزودن رویداد منابع انسانی', `<div class="dhr-form">${field('title','عنوان رویداد',record?.title || '')}${selectField('type','نوع رویداد',Object.entries(eventTypes).map(([value,[label]]) => [value,label]),record?.type || 'meeting')}${field('date','تاریخ برگزاری',record?.date || TODAY,'date')}${field('time','ساعت برگزاری',record?.time || '','time')}${field('related','واحد یا افراد مرتبط',record?.related || '')}<div class="dhr-field full"><label>توضیحات</label><textarea name="note">${esc(record?.note || '')}</textarea></div></div>`, (values) => { if (!values.title || !values.date || !values.related) { toast('عنوان، تاریخ و واحد یا افراد مرتبط را کامل کنید.'); return false; } if (record) Object.assign(record, values); else state.hrEvents.push({id:uid(),...values}); save(); toast(record ? 'رویداد به‌روزرسانی شد.' : 'رویداد جدید ثبت شد.'); });
-  const showHrEvent = (record) => { if (!record) return; modal(eventTypeLabel(record.type), `<div class="dhr-event-detail"><span class="dhr-event-type ${eventTypes[record.type]?.[1] || 'other'}">${eventTypeLabel(record.type)}</span><h4>${esc(record.title)}</h4><p><b>تاریخ:</b> ${eventDate(record.date, true)}${record.time ? ` · ساعت ${esc(record.time)}` : ''}</p><p><b>مرتبط با:</b> ${esc(record.related)}</p>${record.note ? `<p class="dhr-note">${esc(record.note)}</p>` : ''}<div class="dhr-event-detail-actions"><button type="button" class="dhr-quiet" data-event-edit="${record.id}">ویرایش</button><button type="button" class="dhr-danger" data-event-delete="${record.id}">حذف</button></div></div>`, () => true, 'بستن'); const dialog = document.querySelector('#dhr-modal'); dialog.querySelector('[data-event-edit]')?.addEventListener('click', () => { dialog.close(); openHrEvent(record); }); dialog.querySelector('[data-event-delete]')?.addEventListener('click', () => { state.hrEvents = state.hrEvents.filter((item) => item.id !== record.id); save(); dialog.close(); renderPage(); toast('رویداد حذف شد.'); }); };
-  const openAllHrEvents = () => { const events = sortedEvents(); modal('تقویم کامل رویدادهای منابع انسانی', `<div class="dhr-calendar-full">${events.length ? events.map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div>`, () => true, 'بستن'); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-event-id]').forEach((button) => button.addEventListener('click', () => { const event = state.hrEvents.find((item) => item.id === button.dataset.eventId); dialog.close(); showHrEvent(event); })); };
+  const openHrEvent = (record, opts = {}) => modal(record ? 'ویرایش رویداد منابع انسانی' : 'افزودن رویداد منابع انسانی', `<div class="dhr-form">${field('title','عنوان رویداد',record?.title || '')}${selectField('type','نوع رویداد',Object.entries(eventTypes).map(([value,[label]]) => [value,label]),record?.type || 'meeting')}${field('date','تاریخ برگزاری',record?.date || TODAY,'date')}${field('time','ساعت برگزاری',record?.time || '','time')}${field('related','واحد یا افراد مرتبط',record?.related || '')}<div class="dhr-field full"><label>توضیحات</label><textarea name="note">${esc(record?.note || '')}</textarea></div></div>`, (values) => { if (!values.title || !values.date || !values.related) { toast('عنوان، تاریخ و واحد یا افراد مرتبط را کامل کنید.'); return false; } if (record) Object.assign(record, values); else state.hrEvents.push({id:uid(),...values}); save(); toast(record ? 'رویداد به‌روزرسانی شد.' : 'رویداد جدید ثبت شد.'); }, 'ذخیره', { ...opts, reopen: (o) => openHrEvent(record ? (state.hrEvents.find((item) => item.id === record.id) || record) : null, o) });
+  const showHrEvent = (record, opts = {}) => { if (!record) return; modal(eventTypeLabel(record.type), `<div class="dhr-event-detail"><span class="dhr-event-type ${eventTypes[record.type]?.[1] || 'other'}">${eventTypeLabel(record.type)}</span><h4>${esc(record.title)}</h4><p><b>تاریخ:</b> ${eventDate(record.date, true)}${record.time ? ` · ساعت ${esc(record.time)}` : ''}</p><p><b>مرتبط با:</b> ${esc(record.related)}</p>${record.note ? `<p class="dhr-note">${esc(record.note)}</p>` : ''}<div class="dhr-event-detail-actions"><button type="button" class="dhr-quiet" data-event-edit="${record.id}">ویرایش</button><button type="button" class="dhr-danger" data-event-delete="${record.id}">حذف</button></div></div>`, () => true, 'بستن', { ...opts, reopen: (o) => showHrEvent(state.hrEvents.find((item) => item.id === record.id) || record, o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelector('[data-event-edit]')?.addEventListener('click', () => { pushModalBack(); openHrEvent(record, { keepStack: true }); }); dialog.querySelector('[data-event-delete]')?.addEventListener('click', () => { state.hrEvents = state.hrEvents.filter((item) => item.id !== record.id); save(); if (modalStack.length) goModalBack(); else dialog.close(); renderPage(); toast('رویداد حذف شد.'); }); };
+  const openAllHrEvents = (opts = {}) => { const events = sortedEvents(); modal('تقویم کامل رویدادهای منابع انسانی', `<div class="dhr-calendar-full">${events.length ? events.map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div>`, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => openAllHrEvents(o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-event-id]').forEach((button) => button.addEventListener('click', () => { const event = state.hrEvents.find((item) => item.id === button.dataset.eventId); pushModalBack(); showHrEvent(event, { keepStack: true }); })); };
   const field = (name, label, value = '', type = 'text', extra = '') => `<div class="dhr-field ${extra}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(value)}"></div>`;
   const selectField = (name,label,options,selected='',extra='') => `<div class="dhr-field ${extra}"><label>${label}</label><select name="${name}">${options.map(([value,text]) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></div>`;
-  const openPerson = (record) => modal(record ? 'ویرایش پرسنل' : 'پرسنل جدید', `<div class="dhr-form">${field('code','کد پرسنلی',record?.code || '')}${field('name','نام و نام خانوادگی',record?.name || '')}${field('phone','شماره تماس',record?.phone || '')}${field('discipline','دیسیپلین / تخصص',record?.discipline || '')}${field('position','سمت سازمانی',record?.position || '')}${selectField('unit','واحد سازمانی',state.units.map((item)=>[item,item]),record?.unit || '')}${selectField('type','نوع همکاری',[['employee','کارمند'],['contractor','پیمانکار'],['consultant','مشاور']],record?.type || 'employee')}${field('started','تاریخ شروع همکاری',record?.started || TODAY,'date')}${field('ended','تاریخ پایان همکاری',record?.ended || '','date')}</div>`, (values) => { if (state.personnel.some((item) => item.code === values.code && item.id !== record?.id)) { toast('کد پرسنلی تکراری است.'); return false; } Object.assign(record || {id:uid(),active:true}, values); if (!record) state.personnel.push(Object.assign({id:uid(),active:true},values)); save(); toast('اطلاعات پرسنل ذخیره شد.'); });
+  const openPerson = (record = null, defaultUnit = '', opts = {}) => modal(record ? 'ویرایش پرسنل' : 'پرسنل جدید', `<div class="dhr-form">${field('code','کد پرسنلی',record?.code || '')}${field('name','نام و نام خانوادگی',record?.name || '')}${field('phone','شماره تماس',record?.phone || '')}${field('discipline','دیسیپلین / تخصص',record?.discipline || '')}${field('position','سمت سازمانی',record?.position || '')}${selectField('unit','واحد سازمانی',state.units.map((item)=>[item,item]),record?.unit || defaultUnit || '')}${selectField('type','نوع همکاری',[['employee','کارمند'],['contractor','پیمانکار'],['consultant','مشاور']],record?.type || 'employee')}${field('started','تاریخ شروع همکاری',record?.started || TODAY,'date')}${field('ended','تاریخ پایان همکاری',record?.ended || '','date')}</div>`, (values) => { if (state.personnel.some((item) => item.code === values.code && item.id !== record?.id)) { toast('کد پرسنلی تکراری است.'); return false; } if (record) Object.assign(record, values); else state.personnel.push(Object.assign({id:uid(),active:true},values)); save(); toast('اطلاعات پرسنل ذخیره شد.'); }, 'ذخیره', { ...opts, reopen: (o) => openPerson(record ? (person(record.id) || record) : null, defaultUnit, o) });
   const openAttendance = (record) => modal(record ? 'اصلاح تردد' : 'ثبت دستی تردد', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,`${item.name} · ${item.code}`]),record?.personId || '')}${field('date','تاریخ',record?.date || TODAY,'date')}${field('in','ساعت ورود',record?.in || '','time')}${field('out','ساعت خروج',record?.out || '','time')}<div class="dhr-field full"><label>دلیل اصلاح / توضیح</label><textarea name="reason">${esc(record?.reason || '')}</textarea></div></div>`, (values) => { const duplicate = state.attendance.find((item) => item.personId === values.personId && item.date === values.date && item.id !== record?.id); const before = record ? {...record} : null; const next = Object.assign(record || {id:uid(),source:'manual'}, values, {status: values.in && values.out ? (duplicate ? 'duplicate' : 'normal') : 'incomplete'}); if (!record) state.attendance.push(next); if (record && values.reason) state.corrections.push({id:uid(),attendanceId:record.id,before,after:{...next},reason:values.reason,date:new Date().toISOString()}); save(); toast(record ? 'اصلاح تردد ثبت شد.' : 'تردد ثبت شد.'); });
   const openLeave = () => modal('درخواست مرخصی یا مأموریت', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,item.name]))}${selectField('type','نوع درخواست',[['مرخصی','مرخصی'],['ماموریت','ماموریت']])}${field('start','از تاریخ',TODAY,'date')}${field('end','تا تاریخ',TODAY,'date')}<div class="dhr-field full"><label>دلیل</label><textarea name="reason"></textarea></div></div>`, (values) => { state.leaves.push({id:uid(),...values,status:'pending'}); save(); toast('درخواست ثبت شد.'); });
   const openContract = (record) => modal(record ? 'ویرایش قرارداد' : 'قرارداد جدید', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,item.name]),record?.personId || '')}${field('number','شماره قرارداد',record?.number || '')}${field('start','شروع',record?.start || TODAY,'date')}${field('end','تاریخ انقضا',record?.end || '','date')}</div>`, (values) => { if (record) Object.assign(record,values); else state.contracts.push({id:uid(),...values,status:'active'}); save(); toast('قرارداد ذخیره شد.'); });
   const openTraining = (record) => modal(record ? 'ویرایش آموزش' : 'آموزش جدید', `<div class="dhr-form">${field('title','عنوان آموزش',record?.title || '')}${selectField('discipline','دیسیپلین',['Civil','Mechanical','Electrical','HSE','Planning & Project Control','QA/QC','Procurement','Project Management'].map((item)=>[item,item]),record?.discipline || 'Civil')}${selectField('level','سطح',[['introductory','مقدماتی'],['intermediate','متوسط'],['advanced','پیشرفته']],record?.level || 'introductory')}${field('kind','نوع محتوا',record?.kind || 'دوره تخصصی')}${field('source','منبع / برگزارکننده',record?.source || '')}${field('url','لینک منبع (اختیاری)',record?.url || '')}${field('published','تاریخ انتشار',record?.published || TODAY,'date')}<div class="dhr-field full"><label>توضیحات</label><textarea name="description">${esc(record?.description || '')}</textarea></div></div>`, (values) => { if (record) Object.assign(record,values); else state.trainings.push({id:uid(),...values}); save(); toast('آموزش ذخیره شد.'); });
-  const profile = (record) => { const relevant = state.trainings.filter((item) => item.discipline === record.discipline); const records = state.trainingRecords.filter((item) => item.personId === record.id); modal(`پروفایل ${esc(record.name)}`, `<div class="dhr-note">${esc(record.position)} · ${esc(record.unit)} · ${esc(record.discipline)}</div><h4>آموزش‌های پیشنهادی</h4>${relevant.length ? `<table class="dhr-table"><tbody>${relevant.map((item) => { const done = records.find((row)=>row.trainingId === item.id); return `<tr><td><b>${esc(item.title)}</b><br><small>دلیل پیشنهاد: مرتبط با دیسیپلین ${esc(record.discipline)} و سمت ${esc(record.position)}</small></td><td>${badge(done?.status || 'pending')}</td><td><button type="button" class="dhr-quiet" data-training-person="${record.id}" data-training-id="${item.id}">${done ? 'تغییر وضعیت' : 'ذخیره آموزش'}</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="dhr-empty">برای این دیسیپلین آموزشی ثبت نشده است.</div>'}<div style="margin-top:14px;display:flex;gap:8px"><button type="button" class="dhr-primary" data-edit-person="${record.id}">ویرایش اطلاعات</button><button type="button" class="dhr-danger" data-deactivate="${record.id}">${record.active ? 'غیرفعال‌سازی پرسنل' : 'فعال‌سازی پرسنل'}</button></div>`, () => true, 'بستن'); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-training-person]').forEach((button) => button.addEventListener('click', () => { const found = state.trainingRecords.find((row)=>row.personId === button.dataset.trainingPerson && row.trainingId === button.dataset.trainingId); if (found) found.status = found.status === 'completed' ? 'saved' : 'completed'; else state.trainingRecords.push({id:uid(),personId:button.dataset.trainingPerson,trainingId:button.dataset.trainingId,status:'saved',completed:''}); save(); dialog.close(); profile(record); })); dialog.querySelector('[data-edit-person]')?.addEventListener('click', () => { dialog.close(); openPerson(record); }); dialog.querySelector('[data-deactivate]')?.addEventListener('click', () => { record.active = !record.active; save(); dialog.close(); renderPage(); toast('وضعیت پرسنل به‌روزرسانی شد.'); }); };
-  const openPersonDocument = (record, category) => { const labels = {personnel:'مدارک پرسنلی',contract:'قرارداد',other:'سایر اسناد مربوطه'}; const docs = state.personnelDocuments.filter((item) => item.personId === record.id && item.category === category); modal(`${labels[category]} · ${record.name}`, `<div class="dhr-note">فایل انتخاب‌شده در نسخه دمو به‌صورت نام و مشخصات فایل در مرورگر ذخیره می‌شود.</div><div class="dhr-form"><div class="dhr-field full"><label>انتخاب فایل</label><input name="file" type="file" required></div><div class="dhr-field full"><label>توضیح (اختیاری)</label><textarea name="note" placeholder="مثلاً تصویر قرارداد امضاشده یا کارت ملی"></textarea></div></div>${docs.length ? `<div class="dhr-note" style="margin-top:14px"><b>فایل‌های ثبت‌شده</b><br>${docs.map((item) => `• ${esc(item.name)}${item.note ? ` · ${esc(item.note)}` : ''}`).join('<br>')}</div>` : '<div class="dhr-note" style="margin-top:14px">هنوز فایلی در این دسته ثبت نشده است.</div>'}`, (values, form) => { const file = form.querySelector('[name="file"]').files[0]; if (!file) { toast('یک فایل انتخاب کنید.'); return false; } state.personnelDocuments.push({id:uid(),personId:record.id,category,name:file.name,size:file.size,note:values.note || '',savedAt:new Date().toISOString()}); save(); toast('فایل در داده‌های دمو ثبت شد.'); }, 'ثبت فایل'); };
+  const profile = (record, opts = {}) => { const relevant = state.trainings.filter((item) => item.discipline === record.discipline); const records = state.trainingRecords.filter((item) => item.personId === record.id); modal(`پروفایل ${esc(record.name)}`, `<div class="dhr-note">${esc(record.position)} · ${esc(record.unit)} · ${esc(record.discipline)}</div><h4>آموزش‌های پیشنهادی</h4>${relevant.length ? `<table class="dhr-table"><tbody>${relevant.map((item) => { const done = records.find((row)=>row.trainingId === item.id); return `<tr><td><b>${esc(item.title)}</b><br><small>دلیل پیشنهاد: مرتبط با دیسیپلین ${esc(record.discipline)} و سمت ${esc(record.position)}</small></td><td>${badge(done?.status || 'pending')}</td><td><button type="button" class="dhr-quiet" data-training-person="${record.id}" data-training-id="${item.id}">${done ? 'تغییر وضعیت' : 'ذخیره آموزش'}</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="dhr-empty">برای این دیسیپلین آموزشی ثبت نشده است.</div>'}<div style="margin-top:14px;display:flex;gap:8px"><button type="button" class="dhr-primary" data-edit-person="${record.id}">ویرایش اطلاعات</button><button type="button" class="dhr-danger" data-deactivate="${record.id}">${record.active ? 'غیرفعال‌سازی پرسنل' : 'فعال‌سازی پرسنل'}</button></div>`, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => profile(person(record.id) || record, o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-training-person]').forEach((button) => button.addEventListener('click', () => { const found = state.trainingRecords.find((row)=>row.personId === button.dataset.trainingPerson && row.trainingId === button.dataset.trainingId); if (found) found.status = found.status === 'completed' ? 'saved' : 'completed'; else state.trainingRecords.push({id:uid(),personId:button.dataset.trainingPerson,trainingId:button.dataset.trainingId,status:'saved',completed:''}); save(); profile(record, { keepStack: true }); })); dialog.querySelector('[data-edit-person]')?.addEventListener('click', () => { pushModalBack(); openPerson(record, '', { keepStack: true }); }); dialog.querySelector('[data-deactivate]')?.addEventListener('click', () => { record.active = !record.active; save(); if (modalStack.length) goModalBack(); else dialog.close(); renderPage(); toast('وضعیت پرسنل به‌روزرسانی شد.'); }); };
+  const openPersonDocument = (record, category, opts = {}) => { const labels = {personnel:'مدارک پرسنلی',contract:'قرارداد',other:'سایر اسناد مربوطه'}; const docs = state.personnelDocuments.filter((item) => item.personId === record.id && item.category === category); modal(`${labels[category]} · ${record.name}`, `<div class="dhr-note">فایل انتخاب‌شده در نسخه دمو به‌صورت نام و مشخصات فایل در مرورگر ذخیره می‌شود.</div><div class="dhr-form"><div class="dhr-field full"><label>انتخاب فایل</label><input name="file" type="file" required></div><div class="dhr-field full"><label>توضیح (اختیاری)</label><textarea name="note" placeholder="مثلاً تصویر قرارداد امضاشده یا کارت ملی"></textarea></div></div>${docs.length ? `<div class="dhr-note" style="margin-top:14px"><b>فایل‌های ثبت‌شده</b><br>${docs.map((item) => `• ${esc(item.name)}${item.note ? ` · ${esc(item.note)}` : ''}`).join('<br>')}</div>` : '<div class="dhr-note" style="margin-top:14px">هنوز فایلی در این دسته ثبت نشده است.</div>'}`, (values, form) => { const file = form.querySelector('[name="file"]').files[0]; if (!file) { toast('یک فایل انتخاب کنید.'); return false; } state.personnelDocuments.push({id:uid(),personId:record.id,category,name:file.name,size:file.size,note:values.note || '',savedAt:new Date().toISOString()}); save(); toast('فایل در داده‌های دمو ثبت شد.'); }, 'ثبت فایل', { ...opts, reopen: (o) => openPersonDocument(person(record.id) || record, category, o) }); };
   const bind = (root, modalMode = false) => {
     const calendarCard = root.querySelector('.dhr-tile-contractors');
     if (calendarCard) renderCalendarCard(calendarCard);
@@ -407,15 +660,28 @@
     root.querySelectorAll('.dhr-unit-overview .dhr-unit-list > div').forEach((card, index) => {
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
-      const openUnit = () => {
-        const target = unitTargets[index];
-        if (target === 'subcontractors') { currentPage.value = 'subcontractors'; }
-        else { personnelScope.value = target; currentPage.value = 'personnel'; }
-        openWorkspacePanel(currentPage.value);
-      };
+      const openUnit = () => openUnitModal(unitTargets[index]);
       card.addEventListener('click', openUnit);
       card.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openUnit(); } });
     });
+    const histCard = root.querySelector('.dhr-project-histogram');
+    if (histCard) {
+      histCard.querySelectorAll('[data-hist-day]').forEach((bar) => bar.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openHistogramModal(bar.dataset.histDay);
+      }));
+      histCard.addEventListener('click', () => openHistogramModal());
+      histCard.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openHistogramModal(); } });
+    }
+    const orgCard = root.querySelector('.dhr-unit-management');
+    if (orgCard) {
+      orgCard.querySelectorAll('[data-org-unit]').forEach((node) => node.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openOrgChartModal(node.dataset.orgUnit);
+      }));
+      orgCard.addEventListener('click', () => openOrgChartModal());
+      orgCard.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openOrgChartModal(); } });
+    }
     root.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => { const page = button.dataset.page || 'dashboard'; if (page === 'dashboard') { document.querySelector('#dhr-modal[open]')?.close(); openWorkspacePanel(page); return; } openWorkspacePanel(page); }));
     root.querySelectorAll('[data-workspace]').forEach((button) => button.addEventListener('click', () => { const [group, section] = button.dataset.workspace.split(':'); workspace[group] = section; openWorkspacePanel(currentPage.value); }));
     root.querySelector('[data-action="add-person"]')?.addEventListener('click', () => openPerson()); root.querySelector('#person-list')?.addEventListener('click', (event) => { const button = event.target.closest('button[data-action]'); if (!button) return; if (button.dataset.action === 'profile') profile(person(button.dataset.id)); if (button.dataset.action === 'person-document') openPersonDocument(person(button.dataset.id), button.dataset.category); });
@@ -424,13 +690,14 @@
     root.querySelector('[data-action="add-leave"]')?.addEventListener('click', openLeave); root.querySelectorAll('[data-action="review-leave"]').forEach((button)=>button.addEventListener('click',()=>{ state.leaves.find((item)=>item.id===button.dataset.id).status=button.dataset.status; save(); renderPage(); toast('وضعیت درخواست ثبت شد.'); }));
     root.querySelector('[data-action="add-contract"]')?.addEventListener('click',()=>openContract()); root.querySelectorAll('[data-action="edit-contract"]').forEach((button)=>button.addEventListener('click',()=>openContract(state.contracts.find((item)=>item.id===button.dataset.id))));
     root.querySelector('[data-action="add-training"]')?.addEventListener('click',()=>openTraining()); root.querySelectorAll('[data-action="training-detail"]').forEach((button)=>button.addEventListener('click',()=>openTraining(state.trainings.find((item)=>item.id===button.dataset.id)))); root.querySelector('#training-discipline')?.addEventListener('change',(event)=>{root.querySelector('#training-table tbody').innerHTML=renderTrainingRows(event.target.value,root.querySelector('#training-level').value)}); root.querySelector('#training-level')?.addEventListener('change',(event)=>{root.querySelector('#training-table tbody').innerHTML=renderTrainingRows(root.querySelector('#training-discipline').value,event.target.value)});
-    root.querySelector('[data-action="add-unit"]')?.addEventListener('click',()=>modal('واحد سازمانی جدید',field('unit','نام واحد'),(values)=>{ if (!state.units.includes(values.unit)) state.units.push(values.unit); save(); toast('واحد ثبت شد.'); })); root.querySelector('[data-action="back-dashboard"]')?.addEventListener('click',()=>{ personnelScope.value = ''; currentPage.value = 'dashboard'; document.querySelector('#dhr-modal[open]')?.close(); renderPage(); }); root.querySelector('[data-action="reset-demo"]')?.addEventListener('click',()=>{ if (confirm('تمام داده‌های آزمایشی HR این مرورگر بازنشانی شود؟')) { state=seed();save();renderPage();toast('داده‌های دمو بازنشانی شدند.'); }});
+    root.querySelector('[data-action="add-unit"]')?.addEventListener('click',()=>modal('واحد سازمانی جدید',field('unit','نام واحد'),(values)=>{ if (!state.units.includes(values.unit)) state.units.push(values.unit); save(); toast('واحد ثبت شد.'); })); root.querySelectorAll('[data-action="back-dashboard"]').forEach((btn)=>btn.addEventListener('click',()=>{ document.querySelectorAll('#hr-view .local-rail-link').forEach((item)=>item.classList.toggle('active', item.dataset.page === 'dashboard')); personnelScope.value = ''; currentPage.value = 'dashboard'; document.querySelector('#dhr-modal[open]')?.close(); renderPage(); })); root.querySelector('[data-action="reset-demo"]')?.addEventListener('click',()=>{ if (confirm('تمام داده‌های آزمایشی HR این مرورگر بازنشانی شود؟')) { state=seed();save();renderPage();toast('داده‌های دمو بازنشانی شدند.'); }});
   };
   document.addEventListener('click', (event) => {
     const button = event.target.closest('#hr-view .local-rail-link[data-page]');
     if (!button || button.dataset.page === 'dashboard') return;
     event.stopImmediatePropagation();
     button.closest('.local-rail-list')?.querySelectorAll('.local-rail-link').forEach((item) => item.classList.toggle('active', item === button));
+    personnelScope.value = '';
     currentPage.value = button.dataset.page;
     renderPage();
   }, true);
@@ -466,7 +733,7 @@
     #hr-view .dhr-event-detail p{margin:8px 0;color:#526e86;font-size:.8rem;line-height:1.8}
     #hr-view .dhr-event-type{display:inline-flex;padding:4px 8px;border-radius:99px;color:#fff;font-size:.68rem;font-weight:800}
     #hr-view .dhr-event-detail-actions{display:flex;gap:8px;margin-top:16px}
-  `; document.head.append(eventsStyle); const pane = view.querySelector('.module-pane') || view; pane.innerHTML = `<div class="section-hero"><h1>منابع انسانی</h1><p>مدیریت آزمایشی پرسنل، عملیات کارکرد، پرونده‌های همکاری و آموزش‌های تخصصی پروژه.</p></div><div class="dhr"></div><footer class="section-footer">نسخه دمو · داده‌ها فقط در مرورگر شما ذخیره می‌شوند.</footer>`; const rail = view.querySelector('.local-rail'); const railItems=[['dashboard','داشبورد','⌂'],['personnel','پرسنل','◌'],['operations','عملیات و کارکرد','◷'],['records','پرونده و توسعه','▣']]; if (rail) { const list=rail.querySelector('.local-rail-list'); if (list) list.innerHTML=railItems.map(([page,label,icon],index)=>`<button type="button" class="local-rail-link ${index === 0 ? 'active' : ''}" data-page="${page}" title="${label}"><i class="hr-rail-icon" aria-hidden="true">${icon}</i><span class="hr-rail-label">${label}</span></button>`).join(''); const persisted = localStorage.getItem('samandis.hr.rail.collapsed') === 'true'; view.classList.toggle('hr-rail-collapsed', persisted); const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'hr-rail-toggle'; toggle.title = 'باز و بسته کردن سایدبار'; toggle.setAttribute('aria-label', 'باز و بسته کردن سایدبار'); toggle.textContent = '‹'; rail.prepend(toggle); toggle.addEventListener('click', () => { view.classList.toggle('hr-rail-collapsed'); localStorage.setItem('samandis.hr.rail.collapsed', String(view.classList.contains('hr-rail-collapsed'))); }); rail.querySelectorAll('.local-rail-link').forEach((button)=>{ button.addEventListener('click',()=>{ rail.querySelectorAll('.local-rail-link').forEach((item)=>item.classList.toggle('active',item===button)); currentPage.value=button.dataset.page || 'dashboard'; renderPage(); }); }); } renderPage(); };
+  `; document.head.append(eventsStyle); const pane = view.querySelector('.module-pane') || view; pane.innerHTML = `<div class="section-hero"><h1>منابع انسانی</h1><p>مدیریت آزمایشی پرسنل، عملیات کارکرد، پرونده‌های همکاری و آموزش‌های تخصصی پروژه.</p></div><div class="dhr"></div><footer class="section-footer">نسخه دمو · داده‌ها فقط در مرورگر شما ذخیره می‌شوند.</footer>`; const rail = view.querySelector('.local-rail'); const railItems=[['dashboard','داشبورد','⌂'],['personnel','پرسنل','◌'],['operations','عملیات و کارکرد','◷'],['records','پرونده و توسعه','▣']]; if (rail) { const list=rail.querySelector('.local-rail-list'); if (list) list.innerHTML=railItems.map(([page,label,icon],index)=>`<button type="button" class="local-rail-link ${index === 0 ? 'active' : ''}" data-page="${page}" title="${label}"><i class="hr-rail-icon" aria-hidden="true">${icon}</i><span class="hr-rail-label">${label}</span></button>`).join(''); const persisted = localStorage.getItem('samandis.hr.rail.collapsed') === 'true'; view.classList.toggle('hr-rail-collapsed', persisted); const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'hr-rail-toggle'; toggle.title = 'باز و بسته کردن سایدبار'; toggle.setAttribute('aria-label', 'باز و بسته کردن سایدبار'); toggle.textContent = '‹'; rail.prepend(toggle); toggle.addEventListener('click', () => { view.classList.toggle('hr-rail-collapsed'); localStorage.setItem('samandis.hr.rail.collapsed', String(view.classList.contains('hr-rail-collapsed'))); }); rail.querySelectorAll('.local-rail-link').forEach((button)=>{ button.addEventListener('click',()=>{ rail.querySelectorAll('.local-rail-link').forEach((item)=>item.classList.toggle('active',item===button)); personnelScope.value=''; currentPage.value=button.dataset.page || 'dashboard'; renderPage(); }); }); } renderPage(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDemo); else setTimeout(initDemo, 0);
 })();
 
@@ -483,14 +750,55 @@
       #hr-view.has-local-rail.is-active>.local-rail .local-rail-list{gap:8px;margin:0;padding:0}
       #hr-view.has-local-rail.is-active>.local-rail .local-rail-link{min-height:44px;margin:0;padding:10px 12px 10px 16px;border-radius:0 16px 16px 0}
       #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active{position:relative;width:calc(100% + 2px);margin:0 0 0 -2px;padding:10px 12px 10px 18px;transform:none;border-radius:0 16px 16px 0;background:#eee7dc!important;color:#214b68;box-shadow:none}
-      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:before,#hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:after{content:'';position:absolute;left:2px;display:block;width:16px;height:16px;pointer-events:none}
-      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:before{bottom:100%;background:radial-gradient(circle at 100% 0,transparent 16px,#eee7dc 16.5px)}
-      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:after{top:100%;background:radial-gradient(circle at 100% 100%,transparent 16px,#eee7dc 16.5px)}
+      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:before,#hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:after{content:'';position:absolute;left:2px;right:auto;display:block;width:16px;height:16px;border-radius:0;pointer-events:none}
+      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:before{top:auto;bottom:100%;background:radial-gradient(circle at 100% 0,transparent 16px,#eee7dc 16.5px)}
+      #hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:after{top:100%;bottom:auto;background:radial-gradient(circle at 100% 100%,transparent 16px,#eee7dc 16.5px)}
       #hr-view.hr-rail-collapsed>.local-rail{padding:22px 12px!important}
       #hr-view.hr-rail-collapsed .local-rail-link{width:100%!important;margin-left:0!important;padding:10px 0!important;border-radius:14px!important}
       #hr-view.hr-rail-collapsed .local-rail-link.active:before,#hr-view.hr-rail-collapsed .local-rail-link.active:after{display:none!important}
       @media(max-width:820px){#hr-view.has-local-rail.is-active>.local-rail{padding:20px 16px!important}#hr-view.has-local-rail.is-active>.local-rail .local-rail-link,#hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active{width:100%;margin-left:0;padding:10px 12px;border-radius:12px}#hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:before,#hr-view.has-local-rail.is-active>.local-rail .local-rail-link.active:after{display:none}}
       #hr-view .dhr-dashboard-sections{display:grid;grid-template-columns:1.45fr .85fr;gap:16px;margin-bottom:16px}#hr-view .dhr-subcontractors{display:grid;gap:8px}#hr-view .dhr-subcontractors>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 9px;align-items:center;padding:11px 0;border-bottom:1px solid #e8eff3}#hr-view .dhr-subcontractors>div:last-child{border-bottom:0}#hr-view .dhr-subcontractors b{font-size:.8rem}#hr-view .dhr-subcontractors span{color:#708398;font-size:.73rem}#hr-view .dhr-subcontractors .dhr-badge{grid-row:1 / span 2;grid-column:2}#hr-view .dhr-dashboard-org{margin-top:0}#hr-view .dhr-org-chart{padding:8px 3px 0;text-align:center}#hr-view .dhr-org-root{display:inline-grid;gap:4px;padding:10px 18px;border-radius:13px;background:#1d496b;color:#fff;font-size:.72rem}#hr-view .dhr-org-root b{font-size:.82rem}#hr-view .dhr-org-branches{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:24px;padding-top:17px}#hr-view .dhr-org-branches:before{content:'';position:absolute;top:0;right:12.5%;left:12.5%;height:1px;background:#dce7ee}#hr-view .dhr-org-branch{position:relative;display:grid;gap:7px;padding:13px 9px;border:1px solid #e1eaf0;border-radius:13px;background:#fbfdfe}#hr-view .dhr-org-branch:before{content:'';position:absolute;top:-18px;right:50%;width:1px;height:18px;background:#dce7ee}#hr-view .dhr-org-branch>b{color:#244b6c;font-size:.76rem}#hr-view .dhr-org-branch span{display:grid;gap:3px;color:#526e86;font-size:.7rem}#hr-view .dhr-org-branch small{color:#8293a2;font-size:.67rem}@media(max-width:920px){#hr-view .dhr-dashboard-sections{grid-template-columns:1fr}#hr-view .dhr-org-branches{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){#hr-view .dhr-org-branches{grid-template-columns:1fr}#hr-view .dhr-org-branches:before{display:none}#hr-view .dhr-org-branch:before{display:none}}
+      #hr-view .dhr-project-histogram,#hr-view .dhr-unit-management,#hr-view .dhr-calendar-tile{cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+      #hr-view .dhr-project-histogram:hover,#hr-view .dhr-unit-management:hover,#hr-view .dhr-calendar-tile:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(29,73,107,.12)}
+      #hr-view .dhr-project-bars.dhr-stacked-bars>div{cursor:pointer}
+      #hr-view .dhr-mini-unit{cursor:pointer;transition:transform .16s ease}
+      #hr-view .dhr-mini-unit:hover{transform:translateY(-1px)}
+      #dhr-modal button,#dhr-modal select,#dhr-modal input,#dhr-modal textarea{font:inherit}
+      #dhr-modal button{cursor:pointer}
+      #dhr-modal .dhr-hist-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:14px 0 18px}
+      #dhr-modal .dhr-hist-legend-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-left:6px;vertical-align:middle}
+      #dhr-modal .dhr-hist-row.is-selected{background:#f3ecff}
+      #dhr-modal .dhr-hist-row.is-selected td{color:#214263;font-weight:700}
+      #dhr-modal .dhr-org-visual{display:grid;justify-items:center;gap:0;padding:20px 8px 8px;text-align:center}
+      #dhr-modal .dhr-org-unit-node.is-highlighted{border-color:#4b7fa5;background:#f4f9fd;box-shadow:0 8px 20px rgba(49,93,126,.14)}
+      #dhr-modal .dhr-contractors-page{display:grid;gap:14px;padding:14px}
+      #dhr-modal .dhr-contractor-group{border:1px solid #e1eaf0;border-radius:14px;overflow:hidden;background:#fff}
+      #dhr-modal .dhr-contractor-group>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;background:#f8fafc;border-bottom:1px solid #e8eff3}
+      #dhr-modal .dhr-contractor-group>header b{display:block;color:#1d496b;font-size:.88rem}
+      #dhr-modal .dhr-contractor-group>header span{color:#6f8396;font-size:.75rem}
+      #dhr-modal .dhr-calendar-full{display:grid;gap:7px;max-height:54vh;overflow:auto}
+      #dhr-modal .dhr-calendar-event{display:grid;grid-template-columns:72px minmax(0,1fr) 9px;align-items:center;gap:10px;width:100%;padding:9px 4px;border:0;border-bottom:1px solid #edf2f6;background:transparent;text-align:right;color:inherit}
+      #dhr-modal .dhr-calendar-event:last-child{border-bottom:0}
+      #dhr-modal .dhr-event-date{display:grid;place-items:center;min-height:32px;padding:4px 6px;border-radius:9px;background:#fff4ec;color:#814a3e;font-size:.72rem;font-weight:800}
+      #dhr-modal .dhr-event-copy{display:grid;gap:2px;min-width:0}
+      #dhr-modal .dhr-event-copy b{color:#1d496b;font-size:.82rem}
+      #dhr-modal .dhr-event-copy small{color:#71859a;font-size:.72rem}
+      #dhr-modal .dhr-event-dot{width:8px;height:8px;border-radius:50%;background:#a16658}
+      #dhr-modal .dhr-event-detail h4{margin:12px 0 10px;color:#1d496b}
+      #dhr-modal .dhr-event-detail p{margin:8px 0;color:#526e86;font-size:.8rem;line-height:1.8}
+      #dhr-modal .dhr-event-type{display:inline-flex;padding:4px 8px;border-radius:99px;color:#fff;font-size:.68rem;font-weight:800}
+      #dhr-modal .dhr-event-detail-actions{display:flex;gap:8px;margin-top:16px}
+      #dhr-modal.dhr-modal-unified{position:fixed;inset:auto;top:88px;right:220px;bottom:0;left:0;margin:auto;width:min(840px,calc(100vw - 220px - 1.5cm));height:min(540px,calc(100vh - 88px - 1.5cm));max-width:none;max-height:none;padding:0;overflow:hidden;border:0;border-radius:18px;box-shadow:0 24px 70px #11223a4a}
+      body:has(#hr-view.hr-rail-collapsed) #dhr-modal.dhr-modal-unified{right:76px;width:min(840px,calc(100vw - 76px - 1.5cm))}
+      #dhr-modal.dhr-modal-unified>form{display:flex;flex-direction:column;width:100%;height:100%;max-height:none;padding:0;box-sizing:border-box;background:#fff}
+      #dhr-modal.dhr-modal-unified>form>header{flex:0 0 auto;margin:0;padding:18px 24px;border-bottom:1px solid #e5edf2}
+      #dhr-modal.dhr-modal-unified .dhr-workspace-modal-body{flex:1 1 auto;min-height:0;overflow:auto;padding:22px 24px}
+      #dhr-modal.dhr-modal-unified>form>footer{flex:0 0 auto;margin:0;padding:14px 24px;border-top:1px solid #e5edf2}
+      .dhr-modal-head-right{display:flex;align-items:center;gap:10px;min-width:0}
+      .dhr-back-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #d5e2ec;border-radius:10px;padding:7px 12px;background:#f2f7fa;color:#1d496b;font:inherit;font-size:.76rem;font-weight:800;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+      .dhr-back-btn:hover{background:#e4eef5;border-color:#b7cede}
+      @media(max-width:820px){#dhr-modal.dhr-modal-unified,body:has(#hr-view.hr-rail-collapsed) #dhr-modal.dhr-modal-unified{top:0;right:0;bottom:0;left:0;width:calc(100vw - 24px);height:min(560px,calc(100vh - 24px))}}
+      @media(max-width:640px){#dhr-modal .dhr-hist-summary{grid-template-columns:1fr}}
     `;
     document.head.append(style);
   };

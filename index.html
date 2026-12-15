@@ -81,16 +81,21 @@
     #hr-view .section-hero h1{font-size:1.15rem!important}
     #hr-view .dhr{padding-bottom:10px!important}
     #hr-view .dhr-top{margin-bottom:10px!important}
-    #hr-view .dhr-dashboard-four{gap:10px!important}
-    #hr-view .dhr-dashboard-tile{height:248px!important;min-height:0!important;padding:13px 15px!important}
-    #hr-view .dhr-tile-head{margin-bottom:8px!important}
-    #hr-view .dhr-project-bars.dhr-stacked-bars,#hr-view .dhr-project-bars.dhr-stacked-bars>div{height:112px!important;min-height:112px!important}
-    #hr-view .dhr-project-bars{margin-top:6px!important;padding-top:4px!important}
-    #hr-view .dhr-project-legend{gap:3px 8px!important;margin-top:6px!important}
-    #hr-view .dhr-mini-org{margin-top:3px!important;transform:scale(.84);transform-origin:top center}
-    #hr-view .dhr-unit-overview{min-height:0!important;height:248px!important}
-    #hr-view .dhr-unit-overview .dhr-unit-list{gap:6px!important}
-    #hr-view .dhr-unit-overview .dhr-unit-list>div{padding:8px 12px!important}
+    #hr-view .dhr-dashboard-four{gap:16px!important}
+    #hr-view .dhr-dashboard-tile{height:100%!important;min-height:0!important;padding:20px 22px!important}
+    #hr-view .dhr-dashboard-tile h3{font-size:1.08rem!important}
+    #hr-view .dhr-tile-head{margin-bottom:10px!important;font-size:.72rem!important}
+    #hr-view .dhr-project-bars.dhr-stacked-bars{flex:1 1 auto!important;height:auto!important;min-height:145px!important;margin-top:10px!important;padding-top:8px!important}
+    #hr-view .dhr-project-bars.dhr-stacked-bars>div{height:100%!important;min-height:0!important}
+    #hr-view .dhr-project-stack{max-height:calc(100% - 40px)!important}
+    #hr-view .dhr-project-legend{gap:6px 12px!important;margin-top:10px!important}
+    #hr-view .dhr-mini-org{margin:auto 0!important;transform:scale(.95);transform-origin:center center}
+    #hr-view .dhr-unit-overview{min-height:0!important;height:100%!important}
+    #hr-view .dhr-unit-overview .dhr-unit-list{gap:10px!important;height:100%!important}
+    #hr-view .dhr-unit-overview .dhr-unit-list>div{padding:12px 16px!important}
+    #hr-view .dhr-unit-overview .dhr-unit-list b{font-size:.84rem!important}
+    #hr-view .dhr-calendar-tile .dhr-calendar-list{flex:1 1 auto!important;display:flex!important;flex-direction:column!important;justify-content:space-evenly!important}
+    #hr-view .dhr-calendar-tile .dhr-calendar-event{padding:8px 0!important}
     #hr-view .dhr-tile-contractors .dhr-subcontractors{margin-top:4px!important}
     #hr-view .dhr-tile-contractors .dhr-subcontractors>div{padding:5px 0!important}
 /* HR workspace: use the page width without forcing a second screen of empty canvas. */
@@ -128,7 +133,7 @@ body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.modu
   body.portal-body:has(#hr-view.is-active) #portal-home .portal-main{display:none!important}
   body.portal-body:has(#hr-view.is-active) #hr-view.section-space.has-local-rail.is-active{height:calc(100vh - 88px)!important;min-height:0!important;overflow:hidden!important}
   body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{height:100%!important;min-height:0!important;overflow:hidden!important}
-  #hr-view .dhr:has(.dhr-dashboard-four){box-sizing:border-box!important;padding-bottom:0!important;overflow:hidden!important}
+  #hr-view .dhr:has(.dhr-dashboard-four){box-sizing:border-box!important;overflow:hidden!important}
   #hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-four{height:100%!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;overflow:hidden!important}
   #hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-tile{overflow:hidden!important}
 }
@@ -159,17 +164,23 @@ body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.modu
 #hr-view .dhr:has(.dhr-dashboard-four){
   flex:1 1 auto!important;
   min-height:0!important;
-  padding:0 22px!important;
+  height:100%!important;
+  padding:0.75cm!important;
+  margin:0!important;
+  box-sizing:border-box!important;
   overflow:hidden!important;
-  justify-content:center!important;
+  justify-content:stretch!important;
 }
 #hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-four{
-  flex:none!important;
-  height:clamp(460px,calc(100vh - 168px),620px)!important;
+  flex:1 1 auto!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  gap:16px!important;
   grid-template-rows:repeat(2,minmax(0,1fr))!important;
-  align-content:start!important;
+  align-content:stretch!important;
 }
-#hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-tile{min-height:0!important}
+#hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-tile{height:100%!important;min-height:0!important;box-sizing:border-box!important}
   </style>
   <script src="hr-v1.js"></script>
   <script>
