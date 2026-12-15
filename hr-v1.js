@@ -426,6 +426,13 @@
     root.querySelector('[data-action="add-training"]')?.addEventListener('click',()=>openTraining()); root.querySelectorAll('[data-action="training-detail"]').forEach((button)=>button.addEventListener('click',()=>openTraining(state.trainings.find((item)=>item.id===button.dataset.id)))); root.querySelector('#training-discipline')?.addEventListener('change',(event)=>{root.querySelector('#training-table tbody').innerHTML=renderTrainingRows(event.target.value,root.querySelector('#training-level').value)}); root.querySelector('#training-level')?.addEventListener('change',(event)=>{root.querySelector('#training-table tbody').innerHTML=renderTrainingRows(root.querySelector('#training-discipline').value,event.target.value)});
     root.querySelector('[data-action="add-unit"]')?.addEventListener('click',()=>modal('واحد سازمانی جدید',field('unit','نام واحد'),(values)=>{ if (!state.units.includes(values.unit)) state.units.push(values.unit); save(); toast('واحد ثبت شد.'); })); root.querySelector('[data-action="back-dashboard"]')?.addEventListener('click',()=>{ personnelScope.value = ''; currentPage.value = 'dashboard'; document.querySelector('#dhr-modal[open]')?.close(); renderPage(); }); root.querySelector('[data-action="reset-demo"]')?.addEventListener('click',()=>{ if (confirm('تمام داده‌های آزمایشی HR این مرورگر بازنشانی شود؟')) { state=seed();save();renderPage();toast('داده‌های دمو بازنشانی شدند.'); }});
   };
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('#hr-view .local-rail-link[data-page]');
+    if (!button || button.dataset.page === 'dashboard') return;
+    event.stopImmediatePropagation();
+    button.closest('.local-rail-list')?.querySelectorAll('.local-rail-link').forEach((item) => item.classList.toggle('active', item === button));
+    openWorkspacePanel(button.dataset.page);
+  }, true);
   const initDemo = () => { const view = document.querySelector('#hr-view'); if (!view || view.dataset.demoReady) return; view.dataset.demoReady = 'true'; const styleNode = document.createElement('style'); styleNode.textContent = style; document.head.append(styleNode); const eventsStyle = document.createElement('style'); eventsStyle.id = 'hr-events-card'; eventsStyle.textContent = `
     #hr-view .dhr-calendar-tile{background:#f8d7c6!important;color:#633c35}
     #hr-view .dhr-calendar-tile:before{background:rgba(191,94,63,.12)}
@@ -480,12 +487,5 @@
     `;
     document.head.append(style);
   };
-  document.addEventListener('click', (event) => {
-    const button = event.target.closest('#hr-view .local-rail-link[data-page]');
-    if (!button || button.dataset.page === 'dashboard') return;
-    event.stopImmediatePropagation();
-    button.closest('.local-rail-list')?.querySelectorAll('.local-rail-link').forEach((item) => item.classList.toggle('active', item === button));
-    openWorkspacePanel(button.dataset.page);
-  }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inject); else inject();
 })();
