@@ -132,21 +132,22 @@ body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.modu
   #hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-four{height:100%!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;overflow:hidden!important}
   #hr-view .dhr:has(.dhr-dashboard-four) .dhr-dashboard-tile{overflow:hidden!important}
 }
-/* Shared application canvas: every module uses the same edge-to-edge frame. */
+/* Shared application canvas: a continuous, rounded shell with no cut-out corners. */
 body.portal-body{padding:0!important}
-.portal{max-width:none!important;min-height:100vh!important;border-radius:0!important}
-.portal-content .portal-nav{border-radius:0!important}
-.section-space{max-width:none!important;border-radius:0!important;box-shadow:none!important}
+.portal{max-width:none!important;min-height:100vh!important;border-radius:28px!important;overflow:hidden!important}
+.portal-content .portal-nav{border-radius:28px 28px 0 0!important}
+.section-space{max-width:none!important;border-radius:0 0 28px 28px!important;box-shadow:none!important;overflow:hidden!important}
 .section-space.has-local-rail.is-active{width:100%!important;max-width:none!important;margin:0!important}
 /* A module replaces the home canvas instead of being laid out beneath its empty space. */
 body.portal-body:has(.section-space.is-active) #portal-home{height:88px!important;min-height:0!important;overflow:visible!important}
 body.portal-body:has(.section-space.is-active) #portal-home .portal-hero,
 body.portal-body:has(.section-space.is-active) #portal-home .portal-main{display:none!important}
-/* HR chrome: a single clean surface, without overlapping corner treatments. */
+/* HR chrome: one continuous rounded surface; the parent clips the rail and pane together. */
 :root{--app-chrome:#315d7e}
-body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:var(--app-chrome)!important;border-radius:0 0 24px 24px!important}
-body.portal-body:has(#hr-view.is-active) .portal-content .portal-brand{border-radius:0 0 18px 18px!important}
-body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active{background:#f8f5ef!important;border-radius:0 0 24px 24px!important;overflow:hidden!important}
+body.portal-body:has(#hr-view.is-active) .portal{border-radius:28px!important}
+body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:var(--app-chrome)!important;border-radius:28px 28px 0 0!important}
+body.portal-body:has(#hr-view.is-active) .portal-content .portal-brand{border-radius:0 0 20px 20px!important}
+body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active{background:#f8f5ef!important;border-radius:0 0 28px 28px!important;overflow:hidden!important}
 body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{background:var(--app-chrome)!important;border-radius:0!important}
 body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0!important}
 /* Dashboard needs the room, not a repeated page heading. */
@@ -173,7 +174,7 @@ body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.modu
     window.addEventListener('load', function () {
       var chromeStyle = document.createElement('style');
       chromeStyle.id = 'shared-chrome-geometry';
-      chromeStyle.textContent = 'body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:#315d7e!important;border-radius:0 0 24px 24px!important}body.portal-body:has(#hr-view.is-active) .portal-content .portal-brand{border-radius:0 0 18px 18px!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active{background:#f8f5ef!important;border-radius:0 0 24px 24px!important;overflow:hidden!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{background:#315d7e!important;border-radius:0!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0!important}';
+      chromeStyle.textContent = 'body.portal-body:has(#hr-view.is-active) .portal{border-radius:28px!important;overflow:hidden!important}body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:#315d7e!important;border-radius:28px 28px 0 0!important}body.portal-body:has(#hr-view.is-active) .portal-content .portal-brand{border-radius:0 0 20px 20px!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active{background:#f8f5ef!important;border-radius:0 0 28px 28px!important;overflow:hidden!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{background:#315d7e!important;border-radius:0!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0!important}';
       document.head.appendChild(chromeStyle);
     });
   </script>
