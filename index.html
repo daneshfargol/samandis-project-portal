@@ -142,20 +142,13 @@ body.portal-body{padding:0!important}
 body.portal-body:has(.section-space.is-active) #portal-home{height:88px!important;min-height:0!important;overflow:visible!important}
 body.portal-body:has(.section-space.is-active) #portal-home .portal-hero,
 body.portal-body:has(.section-space.is-active) #portal-home .portal-main{display:none!important}
-/* Shared chrome: one muted blue tone and soft geometry for headers and local rails. */
+/* HR chrome: a single clean surface, without overlapping corner treatments. */
 :root{--app-chrome:#315d7e}
-.portal-content .portal-nav,.section-top{background:var(--app-chrome)!important;border-radius:0 0 20px 20px!important}
-.section-space.has-local-rail.is-active>.local-rail{background:var(--app-chrome)!important;border-radius:0 20px 20px 0!important}
-#hr-view.has-local-rail.is-active>.local-rail{border-radius:20px 0 0 20px!important}
-.section-space.has-local-rail.is-active>.module-pane{border-radius:20px 0 0 20px!important}
-#hr-view.has-local-rail.is-active>.module-pane{border-radius:0 20px 20px 0!important}
-/* These selectors match the full-screen HR rules above, so the softer corners win. */
-body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:#315d7e!important;border-radius:0 0 20px 20px!important}
-body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{background:#315d7e!important;border-radius:20px 0 0 20px!important}
-body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0 20px 20px 0!important}
-/* Keep the HR rail and header visually continuous at their shared upper corner. */
-body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{border-radius:0 0 0 20px!important}
-body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0 0 20px 0!important}
+body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:var(--app-chrome)!important;border-radius:0!important}
+body.portal-body:has(#hr-view.is-active) .portal-content .portal-brand{border-radius:0!important}
+body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active{background:#f8f5ef!important;border-radius:0!important}
+body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{background:var(--app-chrome)!important;border-radius:0!important}
+body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0!important}
 /* Dashboard needs the room, not a repeated page heading. */
 #hr-view .module-pane:has(.dhr-dashboard-four)>.section-hero{display:none!important}
 #hr-view .dhr:has(.dhr-dashboard-four)>.dhr-top{display:none!important}
@@ -180,7 +173,7 @@ body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.modu
     window.addEventListener('load', function () {
       var chromeStyle = document.createElement('style');
       chromeStyle.id = 'shared-chrome-geometry';
-      chromeStyle.textContent = '.portal-content .portal-nav,.section-top{background:#315d7e!important;border-radius:0 0 20px 20px!important}.section-space.has-local-rail.is-active>.local-rail{background:#315d7e!important;border-radius:0 20px 20px 0!important}#hr-view.has-local-rail.is-active>.local-rail{border-radius:20px 0 0 20px!important}.section-space.has-local-rail.is-active>.module-pane{border-radius:20px 0 0 20px!important}#hr-view.has-local-rail.is-active>.module-pane{border-radius:0 20px 20px 0!important}';
+      chromeStyle.textContent = 'body.portal-body:has(#hr-view.is-active) .portal-content .portal-nav{background:#315d7e!important;border-radius:0!important}body.portal-body:has(#hr-view.is-active) .portal-content .portal-brand{border-radius:0!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active{background:#f8f5ef!important;border-radius:0!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.local-rail{background:#315d7e!important;border-radius:0!important}body.portal-body:has(#hr-view.is-active) #hr-view.has-local-rail.is-active>.module-pane{border-radius:0!important}';
       document.head.appendChild(chromeStyle);
     });
   </script>
