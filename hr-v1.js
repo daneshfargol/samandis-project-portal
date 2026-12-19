@@ -292,6 +292,8 @@
     ],
     trainingRecords: [{id:'r1', personId:'p5', trainingId:'t3', status:'completed', completed:'2026-09-01'}, {id:'r2', personId:'p1', trainingId:'t2', status:'saved', completed:''}],
     personnelDocuments: [],
+    contractorDocuments: [],
+    monthlyTimesheets: {},
     corrections: [],
     hrEvents: [
       {id:'event-1',title:'جلسه ارزیابی عملکرد نیم‌سال',date:'2026-12-08',time:'10:00',type:'evaluation',related:'مدیریت و کنترل پروژه',note:'مرور شاخص‌های عملکرد و برنامه اقدامات اصلاحی.'},
@@ -319,6 +321,7 @@
   state.subcontractors = [...seededMerged, ...extraContractors];
   state.contractorDocuments = state.contractorDocuments || [];
   state.personnelDocuments = state.personnelDocuments || [];
+  state.monthlyTimesheets = state.monthlyTimesheets || {};
   state.hrEvents = state.hrEvents || seed().hrEvents;
   const save = () => localStorage.setItem(STORE, JSON.stringify(state));
   const person = (id) => state.personnel.find((item) => item.id === id);
@@ -328,6 +331,10 @@
   const activePeople = () => state.personnel.filter((item) => item.active);
   const currentPage = { value: 'dashboard' };
   const personnelScope = { value: '' };
+  const selectedTimesheetMonth = { value: '' };
+  const selectedTimesheetPerson = { value: '' };
+  const selectedTimesheetFileId = { value: '' };
+  const timesheetEditMode = { value: false };
   const workspace = { operations: 'attendance', records: 'contracts' };
 
   const style = `
@@ -340,7 +347,7 @@
 
   const toast = (message) => { const item = document.createElement('div'); item.className = 'dhr-toast'; item.textContent = message; document.body.append(item); setTimeout(() => item.remove(), 2600); };
   const badge = (status) => `<span class="dhr-badge ${status === 'incomplete' || status === 'pending' || status === 'rejected' ? 'warn' : status === 'inactive' ? 'muted' : ''}">${({normal:'ثبت کامل',incomplete:'ناقص',duplicate:'تکراری',approved:'تأیید شده',rejected:'رد شده',pending:'در انتظار',active:'فعال',inactive:'غیرفعال',completed:'تکمیل شده',saved:'ذخیره شده',enrolled:'ثبت‌نام شده'})[status] || esc(status)}</span>`;
-  const tabName = {dashboard:'داشبورد',personnel:'پرسنل',operations:'عملیات و کارکرد',records:'پرونده و توسعه',attendance:'تردد و شیفت',work:'کارکرد',leave:'مرخصی و مأموریت',contracts:'قرارداد و مدارک',training:'مرکز آموزش',organization:'ساختار سازمانی',subcontractors:'پیمانکاران جزء'};
+  const tabName = {dashboard:'داشبورد',personnel:'پرسنل',operations:'تایم‌شیت',records:'پرونده و توسعه',attendance:'تردد و شیفت',work:'کارکرد',leave:'مرخصی و مأموریت',contracts:'قرارداد و مدارک',training:'مرکز آموزش',organization:'ساختار سازمانی',subcontractors:'پیمانکاران جزء'};
   const tabs = () => `<nav class="dhr-tabs">${Object.entries(tabName).map(([key,label]) => `<button type="button" class="dhr-tab ${currentPage.value === key ? 'active' : ''}" data-page="${key}">${label}</button>`).join('')}</nav>`;
   const peopleOptions = (selected = '') => state.personnel.map((item) => `<option value="${item.id}" ${item.id === selected ? 'selected' : ''}>${esc(item.name)} · ${esc(item.code)}</option>`).join('');
   const renderSubcontractorCards = (query = '') => (state.subcontractors || []).filter((item) => !query || `${item.name} ${item.code || ''} ${item.scope} ${item.discipline || ''}`.toLowerCase().includes(query.toLowerCase())).map((item) => {
@@ -393,7 +400,7 @@
     return `<div class="dhr-dashboard-four dhr-unit-cards"><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-project-histogram" role="button" tabindex="0"><div class="dhr-tile-head"><span>۰۱ · پیشرفت روزانه</span><i>▥</i></div><h3>هیستوگرام پروژه</h3><p class="dhr-note">سهم هر واحد در پیشرفت روزانه · دادهٔ نمایشی</p><div class="dhr-project-bars dhr-stacked-bars">${projectDays.map((item) => `<div data-hist-day="${item.day}"><b>${fa.format(item.value)}٪</b><div class="dhr-project-stack" style="--v:${item.value}" role="img" aria-label="${item.day}: مجموع ${fa.format(item.value)} درصد؛ ${item.parts.map((value,i)=>projectUnits[i].name+' '+fa.format(value)+' واحد درصد').join('، ')}">${item.parts.map((value,i)=>`<span class="dhr-project-segment" style="height:${value/item.value*100}%;background:${projectUnits[i].color}" title="${projectUnits[i].name}: ${fa.format(value)} واحد درصد" aria-label="${projectUnits[i].name}: ${fa.format(value)} واحد درصد">${value>=9?fa.format(value):''}</span>`).join('')}</div><span>${item.day}</span></div>`).join('')}</div><div class="dhr-project-legend" aria-label="راهنمای رنگ واحدها">${projectUnits.map(unit=>`<span><i style="background:${unit.color}"></i>${unit.name}</span>`).join('')}</div></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-unit-management" role="button" tabindex="0"><div class="dhr-tile-head"><span>۰۲ · ساختار سازمانی</span><i>⌘</i></div><h3>چارت سازمانی پروژه</h3><div class="dhr-mini-org"><div class="dhr-mini-lead"><small>مدیر پروژه</small><b>${esc(manager?.name || 'برای تکمیل')}</b></div><div class="dhr-mini-supervisor"><small>سرپرست کارگاه</small><b>${esc(siteSupervisor?.name || 'برای تکمیل')}</b></div><div class="dhr-mini-units">${visibleUnits.map(({key,unit,members}) => `<div class="dhr-mini-unit" data-org-unit="${esc(key)}"><b>${esc(unit.replace('واحد ',''))}</b><span>${esc(members[0]?.name || 'برای تکمیل')}</span></div>`).join('')}</div></div><small>نمای کلی واحدها و نفرات کلیدی</small></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-unit-overview"><div class="dhr-tile-head"><span>۰۳ · نمای واحدها</span><i>▤</i></div><h3>واحدهای پروژه</h3><div class="dhr-unit-list">${visibleUnits.map(({unit,members}) => `<div><b>${esc(unit.replace('واحد ',''))}</b><span>${fa.format(members.length)}</span></div>`).join('')}</div><small>تعداد نفرات ثبت‌شده در هر واحد</small></section><section class="dhr-panel dhr-card dhr-dashboard-tile dhr-unit-card dhr-calendar-tile" role="button" tabindex="0"><div class="dhr-tile-head"><span>۰۴ · رویدادهای پیش‌رو</span><button type="button" class="dhr-calendar-add" data-action="add-hr-event" aria-label="افزودن رویداد جدید">+</button></div><h3>تقویم رویدادهای منابع انسانی</h3><div class="dhr-calendar-list">${events.length ? events.slice(0,3).map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div><button type="button" class="dhr-calendar-all" data-action="all-hr-events">مشاهده همه رویدادها <span>←</span></button></section></div>`;
   };
   const personnelScopeName = () => personnelScope.value === '__management' ? 'واحد مدیریت' : personnelScope.value;
-  const personnel = () => { const scope = personnelScopeName(); return `<section class="dhr-panel">${scope ? `<div class="dhr-subpage-context"><i></i><span>فهرست پرسنل:</span><b>${esc(scope)}</b><span>· افراد این واحد</span></div>` : ''}<div class="dhr-toolbar"><div class="dhr-filter"><input class="dhr-input" id="person-search" placeholder="جست‌وجوی نام، کد یا تخصص">${scope ? '' : `<select class="dhr-input" id="person-filter"><option value="">همه واحدها</option><option value="__management">مدیریت</option>${state.units.map((unit) => `<option>${esc(unit)}</option>`).join('')}</select>`}</div><button class="dhr-primary" data-action="add-person">+ پرسنل جدید</button></div><div class="dhr-person-list" id="person-list">${renderPersonnelCards('',personnelScope.value)}</div></section>`; };
+  const personnel = () => { const scope = personnelScopeName(); return `<div class="dhr-people-shell"><section class="dhr-panel dhr-people-topbar">${scope ? `<div class="dhr-subpage-context"><i></i><span>فهرست پرسنل:</span><b>${esc(scope)}</b><span>· افراد این واحد</span></div>` : ''}<div class="dhr-toolbar" style="border-bottom:0"><div class="dhr-filter"><input class="dhr-input" id="person-search" placeholder="جست‌وجوی نام، کد یا تخصص">${scope ? '' : `<select class="dhr-input" id="person-filter"><option value="">همه واحدها</option><option value="__management">مدیریت</option>${state.units.map((unit) => `<option>${esc(unit)}</option>`).join('')}</select>`}</div><button class="dhr-primary" data-action="add-person">+ پرسنل جدید</button></div></section><div class="dhr-person-list dhr-people-cards" id="person-list">${renderPersonnelCards('',personnelScope.value)}</div></div>`; };
   const renderPersonnelCards = (query = '', unit = '') => state.personnel.filter((item) => (!query || `${item.name} ${item.code} ${item.discipline}`.toLowerCase().includes(query.toLowerCase())) && (!unit || (unit === '__management' ? item.unit === 'مدیریت' : item.unit === unit))).map((item) => { const initials = item.name.split(/\s+/).map((part) => part[0]).slice(0,2).join(''); const count = (category) => state.personnelDocuments.filter((doc) => doc.personId === item.id && doc.category === category).length; const docButton = (category, label) => `<button type="button" data-action="person-document" data-id="${item.id}" data-category="${category}">${label}${count(category) ? ` · ${fa.format(count(category))}` : ''}</button>`; return `<article class="dhr-person-card"><div class="dhr-person-name"><span class="dhr-person-avatar">${esc(initials)}</span><span><b>${esc(item.name)}</b><small>کد پرسنلی ${esc(item.code)} · ${badge(item.active ? 'active' : 'inactive')}</small></span></div><div class="dhr-person-meta"><b>${esc(item.position)}</b><small>${esc(item.unit)} · ${esc(item.discipline)}</small></div><div class="dhr-person-doc-actions"><button type="button" class="dhr-profile-action" data-action="profile" data-id="${item.id}">پروفایل</button><span class="dhr-document-links">${docButton('personnel','مدارک پرسنلی')}${docButton('contract','قرارداد')}${docButton('other','سایر اسناد')}</span></div></article>`; }).join('') || `<div class="dhr-empty"><b>پرسنلی پیدا نشد.</b>فیلتر را تغییر دهید یا فرد جدیدی ثبت کنید.</div>`;
   const attendance = () => `<section class="dhr-panel"><div class="dhr-toolbar"><div class="dhr-filter"><input class="dhr-input" id="attendance-date" type="date" value="${TODAY}"><button class="dhr-quiet" data-action="import-csv">ورود CSV / خروجی اکسل</button><input class="dhr-file" id="csv-file" type="file" accept=".csv,text/csv"></div><button class="dhr-primary" data-action="add-attendance">+ ثبت دستی تردد</button></div><div class="dhr-note">ورود فایل در دمو با CSV انجام می‌شود؛ فایل خروجی Excel را با فرمت CSV ذخیره و انتخاب کنید. ستون‌ها: personnel_code, date, check_in, check_out</div><table class="dhr-table"><thead><tr><th>پرسنل</th><th>تاریخ</th><th>ورود</th><th>خروج</th><th>منبع</th><th>وضعیت</th><th></th></tr></thead><tbody>${state.attendance.filter((item) => item.date === TODAY).map((item) => `<tr><td>${esc(person(item.personId)?.name || 'نامشخص')}</td><td>${esc(item.date)}</td><td>${esc(item.in || '—')}</td><td>${esc(item.out || '—')}</td><td>${item.source === 'csv' ? 'فایل' : 'ثبت دستی'}</td><td>${badge(item.status)}</td><td><button class="dhr-quiet" data-action="edit-attendance" data-id="${item.id}">اصلاح</button></td></tr>`).join('') || `<tr><td colspan="7" class="dhr-empty">برای این روز ترددی ثبت نشده است.</td></tr>`}</tbody></table></section>`;
   const work = () => { const rows = state.attendance.filter((row) => row.date === TODAY); return `<section class="dhr-panel"><div class="dhr-toolbar"><div><b>کارکرد روزانه · ${TODAY}</b><div class="dhr-note" style="margin:6px 0 0">مبنای دمو: ۸ ساعت کار استاندارد و ۱۵ دقیقه ارفاق.</div></div></div><table class="dhr-table"><thead><tr><th>پرسنل</th><th>کارکرد</th><th>تأخیر</th><th>اضافه‌کاری</th><th>وضعیت</th></tr></thead><tbody>${activePeople().map((item) => { const row = rows.find((r) => r.personId === item.id); const worked = duration(row || {}), late = row?.in ? Math.max(0, mins(row.in) - mins('08:15')) : 0, overtime = Math.max(0, worked - 480); return `<tr><td>${esc(item.name)}</td><td>${row?.out ? formatHours(worked) : '—'}</td><td>${row?.in ? `${fa.format(late)} دقیقه` : '—'}</td><td>${row?.out ? `${fa.format(overtime)} دقیقه` : '—'}</td><td>${row ? badge(row.status) : badge('pending')}</td></tr>`; }).join('')}</tbody></table></section>`; };
@@ -402,11 +409,585 @@
   const training = () => `<section class="dhr-panel"><div class="dhr-toolbar"><div class="dhr-filter"><select id="training-discipline" class="dhr-input"><option value="">همه دیسیپلین‌ها</option>${['Civil','Mechanical','Electrical','HSE','Planning & Project Control','QA/QC','Procurement','Project Management'].map((item) => `<option>${item}</option>`).join('')}</select><select id="training-level" class="dhr-input"><option value="">همه سطوح</option><option value="introductory">مقدماتی</option><option value="intermediate">متوسط</option><option value="advanced">پیشرفته</option></select></div><button class="dhr-primary" data-action="add-training">+ آموزش جدید</button></div><table class="dhr-table" id="training-table"><thead><tr><th>عنوان</th><th>دیسیپلین</th><th>سطح</th><th>نوع / منبع</th><th>انتشار</th><th></th></tr></thead><tbody>${renderTrainingRows()}</tbody></table></section>`;
   const renderTrainingRows = (discipline = '', level = '') => state.trainings.filter((item) => (!discipline || item.discipline === discipline) && (!level || item.level === level)).map((item) => `<tr><td><b>${esc(item.title)}</b><br><small>${esc(item.description)}</small></td><td>${esc(item.discipline)}</td><td>${({introductory:'مقدماتی',intermediate:'متوسط',advanced:'پیشرفته'})[item.level]}</td><td>${esc(item.kind)}<br><small>${esc(item.source)}</small></td><td>${esc(item.published || '—')}</td><td><button class="dhr-quiet" data-action="training-detail" data-id="${item.id}">مدیریت</button></td></tr>`).join('') || `<tr><td colspan="6" class="dhr-empty">آموزشی با این فیلتر وجود ندارد.</td></tr>`;
   const workspaceTabs = (group, items) => `<div class="dhr-section-tabs">${items.map(([key,label]) => `<button type="button" class="${workspace[group] === key ? 'active' : ''}" data-workspace="${group}:${key}">${label}</button>`).join('')}</div>`;
-  const operations = () => { const views = {attendance,work,leave}; return `${workspaceTabs('operations',[['attendance','تردد و شیفت'],['work','کارکرد و تایم‌شیت'],['leave','مرخصی و مأموریت']])}<div class="dhr-section-caption">ثبت تردد، بررسی کارکرد و مدیریت درخواست‌های پرسنلی در یک فضای واحد.</div>${views[workspace.operations]()}`; };
+  const PERSIAN_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+  const getCurrentJalaliYM = () => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-u-ca-persian', { year: 'numeric', month: 'numeric' }).formatToParts(new Date());
+      const year = Number(parts.find((p) => p.type === 'year')?.value);
+      const month = Number(parts.find((p) => p.type === 'month')?.value);
+      if (year >= 1405 && month >= 1 && month <= 12) return { year, month };
+    } catch (_) {}
+    return { year: 1405, month: 9 };
+  };
+  const getTimesheetMonths = () => {
+    const end = getCurrentJalaliYM();
+    const list = [];
+    let y = 1405, m = 2;
+    while (y < end.year || (y === end.year && m <= end.month)) {
+      const mm = String(m).padStart(2, '0');
+      list.push({
+        key: `${y}-${mm}`,
+        year: y,
+        month: m,
+        num: fa.format(m).padStart(2, '۰'),
+        label: `${PERSIAN_MONTHS[m - 1]} ${fa.format(y).replace(/٬/g, '')}`
+      });
+      m++;
+      if (m > 12) { m = 1; y++; }
+      if (list.length > 36) break;
+    }
+    return list.reverse();
+  };
+  const getMonthRecord = (key) => {
+    const rec = (state.monthlyTimesheets || {})[key] || {};
+    return { status: '', note: '', files: [], byPerson: {}, extraPeople: [], edits: {}, ...rec, byPerson: rec.byPerson || {}, extraPeople: rec.extraPeople || [], edits: rec.edits || {} };
+  };
+  const timesheetBadge = (rec) => {
+    const hasFiles = (rec.files || []).length > 0 || Object.keys(rec.byPerson || {}).length > 0 || (rec.extraPeople || []).length > 0;
+    const status = rec.status || (hasFiles ? 'pending' : 'empty');
+    const map = {
+      empty: ['در انتظار اکسل کلی ماه', 'muted'],
+      pending: ['اکسل کلی بارگذاری شد', 'warn'],
+      revision: ['نیازمند اصلاح', 'warn'],
+      approved: ['تأیید شده', '']
+    };
+    const [text, cls] = map[status] || map.empty;
+    return `<span class="dhr-badge ${cls}">${text}</span>`;
+  };
+  const normalizeFa = (str = '') => String(str)
+    .replace(/[ي]/g, 'ی')
+    .replace(/[ك]/g, 'ک')
+    .replace(/[\u200c\u200f]/g, ' ')
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  const formatFileSize = (bytes = 0) => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const renderTimesheetMonths = () => {
+    const months = getTimesheetMonths();
+    return months.map((m) => `<button type="button" class="dhr-month-card" data-ts-open-month="${m.key}"><b>${esc(m.label)}</b></button>`).join('') || `<div class="dhr-empty"><b>ماهی ثبت نشده است.</b></div>`;
+  };
+  const getTimesheetPersonEntry = (monthKey, personId) => {
+    const p = person(personId);
+    if (p) return { id: p.id, name: p.name, code: p.code, unit: p.unit, position: p.position || '', isExtra: false };
+    const extra = (getMonthRecord(monthKey).extraPeople || []).find((item) => item.id === personId);
+    return extra ? { position: 'پرسنل استخراج‌شده', ...extra, isExtra: true } : null;
+  };
+  const getJalaliDaysInMonth = (jy, jm) => {
+    if (jm <= 6) return 31;
+    if (jm <= 11) return 30;
+    const mod = ((jy % 33) + 33) % 33;
+    return [1, 5, 9, 13, 17, 22, 26, 30].includes(mod) ? 30 : 29;
+  };
+  const dateToJalaliYMD = (dateObj) => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-u-ca-persian', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' }).formatToParts(dateObj);
+      return {
+        y: Number(parts.find((p) => p.type === 'year')?.value),
+        m: Number(parts.find((p) => p.type === 'month')?.value),
+        d: Number(parts.find((p) => p.type === 'day')?.value)
+      };
+    } catch (_) {
+      return null;
+    }
+  };
+  const jalaliToUtcDate = (jy, jm, jd) => {
+    const dayOfYear = (jm <= 6 ? (jm - 1) * 31 : 186 + (jm - 7) * 30) + (jd - 1);
+    let epoch = Date.UTC(jy + 621, 2, 21, 12, 0, 0) + dayOfYear * 86400000;
+    for (let step = 0; step < 5; step++) {
+      const cur = dateToJalaliYMD(new Date(epoch));
+      if (!cur || !cur.y) break;
+      const curDOY = (cur.m <= 6 ? (cur.m - 1) * 31 : 186 + (cur.m - 7) * 30) + (cur.d - 1);
+      const diff = (jy - cur.y) * 365 + (dayOfYear - curDOY);
+      if (jy === cur.y && jm === cur.m && jd === cur.d) break;
+      epoch += (diff === 0 ? 0 : (diff > 0 ? Math.max(1, diff) : Math.min(-1, diff))) * 86400000;
+      if (jy === cur.y && diff !== 0) continue;
+      if (cur.y !== jy && Math.abs(diff) > 400) break;
+    }
+    return new Date(epoch);
+  };
+  const getJalaliWeekday = (jy, jm, jd) => {
+    try {
+      return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', timeZone: 'UTC' }).format(jalaliToUtcDate(jy, jm, jd));
+    } catch (_) {
+      return '';
+    }
+  };
+  const parseExcelDateToJalaliDay = (val, monthObj) => {
+    const raw = normalizeFa(val);
+    if (!raw) return null;
+    const asNum = Number(raw);
+    if (Number.isFinite(asNum) && asNum >= 40000 && asNum <= 60000) {
+      const ymd = dateToJalaliYMD(new Date(Date.UTC(1899, 11, 30, 12, 0, 0) + Math.round(asNum) * 86400000));
+      return ymd && ymd.y === monthObj.year && ymd.m === monthObj.month ? ymd.d : null;
+    }
+    let m = raw.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+    if (m) {
+      const p1 = Number(m[1]), p2 = Number(m[2]), p3 = Number(m[3]);
+      if (p1 >= 1900) {
+        const ymd = dateToJalaliYMD(new Date(Date.UTC(p1, p2 - 1, p3, 12, 0, 0)));
+        return ymd && ymd.y === monthObj.year && ymd.m === monthObj.month ? ymd.d : null;
+      }
+      if (p1 === monthObj.year && p2 === monthObj.month) return p3;
+      return null;
+    }
+    m = raw.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (m) {
+      const a = Number(m[1]), b = Number(m[2]), yr = Number(m[3]);
+      if (yr >= 1900) {
+        const ymd = dateToJalaliYMD(new Date(Date.UTC(yr, b - 1, a, 12, 0, 0)));
+        return ymd && ymd.y === monthObj.year && ymd.m === monthObj.month ? ymd.d : null;
+      }
+      if (yr === monthObj.year && b === monthObj.month) return a;
+      return null;
+    }
+    m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})$/);
+    if (m) {
+      const mm = Number(m[1]), dd = Number(m[2]);
+      if (mm === monthObj.month && dd >= 1 && dd <= 31) return dd;
+    }
+    if (/^\d{1,2}$/.test(raw)) {
+      const dd = Number(raw);
+      if (dd >= 1 && dd <= 31) return dd;
+    }
+    return null;
+  };
+  const extractTimeHHMM = (val = '') => {
+    const m = normalizeFa(val).match(/(\d{1,2}):(\d{2})/);
+    if (!m) return '';
+    return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
+  };
+  const toFaDigits = (str = '') => String(str).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  const IRAN_1405_HOLIDAYS = {
+    '1405-01-01': 'عید سعید فطر و نوروز',
+    '1405-01-02': 'عید نوروز و عید فطر',
+    '1405-01-03': 'عید نوروز',
+    '1405-01-04': 'عید نوروز',
+    '1405-01-12': 'روز جمهوری اسلامی',
+    '1405-01-13': 'روز طبیعت',
+    '1405-01-25': 'شهادت امام صادق (ع)',
+    '1405-03-06': 'عید سعید قربان',
+    '1405-03-14': 'رحلت امام خمینی و عید غدیر',
+    '1405-03-15': 'قیام ۱۵ خرداد',
+    '1405-04-03': 'تاسوعای حسینی',
+    '1405-04-04': 'عاشورای حسینی',
+    '1405-05-13': 'اربعین حسینی',
+    '1405-05-21': 'رحلت پیامبر و شهادت امام حسن (ع)',
+    '1405-05-22': 'شهادت امام رضا (ع)',
+    '1405-05-30': 'شهادت امام حسن عسکری (ع)',
+    '1405-06-08': 'ولادت پیامبر و امام صادق (ع)',
+    '1405-08-22': 'شهادت حضرت فاطمه (س)',
+    '1405-10-02': 'ولادت امام علی (ع)',
+    '1405-10-16': 'مبعث پیامبر اکرم (ص)',
+    '1405-11-04': 'نیمه شعبان',
+    '1405-11-22': 'پیروزی انقلاب اسلامی',
+    '1405-12-09': 'شهادت حضرت علی (ع)',
+    '1405-12-19': 'عید سعید فطر',
+    '1405-12-20': 'عید سعید فطر',
+    '1405-12-29': 'ملی شدن صنعت نفت'
+  };
+  const parseDurationToMins = (val = '') => {
+    const raw = normalizeFa(val);
+    if (!raw) return 0;
+    const hhmm = raw.match(/(\d{1,2}):(\d{2})/);
+    if (hhmm) return Number(hhmm[1]) * 60 + Number(hhmm[2]);
+    const minsMatch = raw.match(/(\d+)\s*(?:دقیقه|min|m)?$/);
+    return minsMatch ? Number(minsMatch[1]) : 0;
+  };
+  const formatHoursPad = (value) => toFaDigits(`${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`);
+  const buildPersonMonthlyA4Days = (monthObj, pData, rec = {}, personId = '') => {
+    const headers = pData?.headers || [];
+    const rows = pData?.rows || [];
+    const normH = headers.map((h) => normalizeFa(h));
+    const dateCol = normH.findIndex((h) => /تاریخ|date/.test(h)) >= 0
+      ? normH.findIndex((h) => /تاریخ|date/.test(h))
+      : normH.findIndex((h) => (/روز|day/.test(h) && !/هفته|week/.test(h)));
+    const inDateCol = normH.findIndex((h) => /تاریخ.*ورود|ورود.*تاریخ|in.?date/.test(h));
+    const outDateCol = normH.findIndex((h) => /تاریخ.*خروج|خروج.*تاریخ|out.?date/.test(h));
+    const inCols = normH.map((h, i) => /ورود|شروع|اول|check.?in|\bin\b|entry/.test(h) && !/تاریخ|date/.test(h) ? i : -1).filter((i) => i >= 0);
+    const outCols = normH.map((h, i) => /خروج|پایان|آخر|check.?out|\bout\b|exit/.test(h) && !/تاریخ|date/.test(h) ? i : -1).filter((i) => i >= 0);
+    const timeCols = normH.map((h, i) => /ساعت|زمان|تردد|time|clock|punch/.test(h) && !/تاریخ|date/.test(h) && !inCols.includes(i) && !outCols.includes(i) ? i : -1).filter((i) => i >= 0);
+    const workCol = normH.findIndex((h) => /کارکرد|مدت|حضور|work|duration|hours|total/.test(h));
+    const lateCol = normH.findIndex((h) => /تاخیر|تأخیر|کسری|غیبت|late|deficit/.test(h));
+    const overCol = normH.findIndex((h) => /اضافه|overtime|extra/.test(h));
+    const noteCol = normH.findIndex((h) => /توضیح|ملاحظات|وضعیت|مرخصی|ماموریت|مأموریت|note|remark|status|leave/.test(h));
+
+    const dayMap = {};
+    rows.forEach((r) => {
+      let dayNum = dateCol >= 0 ? parseExcelDateToJalaliDay(r[dateCol], monthObj) : null;
+      if (!dayNum) {
+        for (let ci = 0; ci < r.length; ci++) {
+          if (/\d{2,4}[\/\-]\d{1,2}/.test(normalizeFa(r[ci]))) {
+            dayNum = parseExcelDateToJalaliDay(r[ci], monthObj);
+            if (dayNum) break;
+          }
+        }
+      }
+      if (!dayNum) return;
+      const entry = dayMap[dayNum] || { times: [], in: '', out: '', inDate: '', outDate: '', work: '', late: '', over: '', notes: [] };
+      if (inDateCol >= 0 && r[inDateCol]) entry.inDate = normalizeFa(r[inDateCol]);
+      if (outDateCol >= 0 && r[outDateCol]) entry.outDate = normalizeFa(r[outDateCol]);
+      inCols.forEach((ci) => { const t = extractTimeHHMM(r[ci]); if (t) { if (!entry.in || t < entry.in) entry.in = t; entry.times.push(t); } });
+      outCols.forEach((ci) => { const t = extractTimeHHMM(r[ci]); if (t) { if (!entry.out || t > entry.out) entry.out = t; entry.times.push(t); } });
+      timeCols.forEach((ci) => {
+        const matches = normalizeFa(r[ci]).match(/\d{1,2}:\d{2}/g) || [];
+        matches.forEach((tok) => {
+          const t = extractTimeHHMM(tok);
+          if (t) entry.times.push(t);
+        });
+      });
+      if (workCol >= 0 && r[workCol]) entry.work = String(r[workCol]).trim();
+      if (lateCol >= 0 && r[lateCol]) entry.late = String(r[lateCol]).trim();
+      if (overCol >= 0 && r[overCol]) entry.over = String(r[overCol]).trim();
+      if (noteCol >= 0 && r[noteCol]) entry.notes.push(String(r[noteCol]).trim());
+      dayMap[dayNum] = entry;
+    });
+
+    const overlapRange = (a, b, s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s));
+    const totalDays = getJalaliDaysInMonth(monthObj.year, monthObj.month);
+    const mm = String(monthObj.month).padStart(2, '0');
+    const personEdits = (rec.edits || {})[personId] || {};
+    const hasMonthExcel = (rec.files || []).length > 0 || Boolean(pData);
+    let recordedDays = 0;
+    let explicitAbsentDays = 0;
+    let totalWorkMins = 0;
+    let totalLateMins = 0;
+    let totalOverMins = 0;
+    let totalHolidayNightMins = 0;
+    let totalLeaveMins = 0;
+    const days = [];
+    for (let d = 1; d <= totalDays; d++) {
+      const dd = String(d).padStart(2, '0');
+      const isoJalali = `${monthObj.year}-${mm}-${dd}`;
+      const weekday = getJalaliWeekday(monthObj.year, monthObj.month, d);
+      const holidayTitle = IRAN_1405_HOLIDAYS[isoJalali] || '';
+      const isFriday = weekday === 'جمعه';
+      const isThursday = weekday === 'پنجشنبه';
+      const defaultDayType = (isFriday || holidayTitle) ? 'تعطیل' : 'عادی';
+      const raw = dayMap[d];
+      const ov = personEdits[d] || {};
+      let rawIn = raw?.in || '';
+      let rawOut = raw?.out || '';
+      if (!rawIn && !rawOut && raw?.times?.length) {
+        const sorted = [...raw.times].sort();
+        rawIn = sorted[0];
+        if (sorted.length > 1) rawOut = sorted[sorted.length - 1];
+      }
+      const dayType = ov.dayType !== undefined ? ov.dayType : defaultDayType;
+      const isHoliday = dayType === 'تعطیل';
+      const tInRaw = ov.in !== undefined ? ov.in : rawIn;
+      const tOutRaw = ov.out !== undefined ? ov.out : rawOut;
+      const tInHHMM = extractTimeHHMM(tInRaw);
+      const tOutHHMM = extractTimeHHMM(tOutRaw);
+      const shiftStartMins = 480;
+      const shiftEndMins = isThursday ? 780 : 1020;
+      const shiftDurationMins = shiftEndMins - shiftStartMins;
+      const isOvernight = Boolean(
+        tInHHMM && tOutHHMM && (
+          (ov.in === undefined && ov.out === undefined && raw?.inDate && raw?.outDate && raw.outDate !== raw.inDate) ||
+          mins(tOutHHMM) < mins(tInHHMM)
+        )
+      );
+      const startMins = tInHHMM ? mins(tInHHMM) : 0;
+      const endMins = tOutHHMM ? (isOvernight ? mins(tOutHHMM) + 1440 : mins(tOutHHMM)) : 0;
+
+      let workStr = ov.work !== undefined ? ov.work : '';
+      if (!workStr && tInHHMM && tOutHHMM && endMins > startMins) {
+        workStr = formatHoursPad(endMins - startMins);
+      } else if (!workStr && raw?.work && ov.in === undefined && ov.out === undefined) {
+        workStr = raw.work;
+      }
+      const workMinsVal = extractTimeHHMM(workStr) ? mins(extractTimeHHMM(workStr)) : (tInHHMM && tOutHHMM && endMins > startMins ? endMins - startMins : 0);
+      if (tInRaw || tOutRaw || workStr) {
+        recordedDays++;
+        totalWorkMins += workMinsVal;
+      }
+
+      const rawLateMins = (!isHoliday && tInHHMM && startMins > shiftStartMins) ? (startMins - shiftStartMins) : 0;
+      let lateStr = '';
+      if (ov.late !== undefined) {
+        lateStr = ov.late;
+      } else if (raw?.late && ov.in === undefined) {
+        lateStr = raw.late;
+      } else if (rawLateMins > 0 && rawLateMins <= 30) {
+        lateStr = formatHoursPad(rawLateMins);
+      }
+      if (lateStr) totalLateMins += parseDurationToMins(lateStr);
+
+      let overStr = '';
+      if (ov.over !== undefined) {
+        overStr = ov.over;
+      } else if (raw?.over && ov.in === undefined && ov.out === undefined) {
+        overStr = raw.over;
+      } else if (!isHoliday && tOutHHMM && endMins > shiftEndMins) {
+        overStr = formatHoursPad(endMins - shiftEndMins);
+      }
+      if (overStr) totalOverMins += parseDurationToMins(overStr);
+
+      const nightWorkMins = (tInHHMM && tOutHHMM && endMins > startMins)
+        ? (overlapRange(startMins, endMins, 0, 360) + overlapRange(startMins, endMins, 1140, 1800) + overlapRange(startMins, endMins, 2580, 3240))
+        : 0;
+      let holidayNightStr = '';
+      if (ov.holidayNight !== undefined) {
+        holidayNightStr = ov.holidayNight;
+      } else if (isHoliday && workMinsVal > 0) {
+        holidayNightStr = formatHoursPad(workMinsVal);
+      } else if (!isHoliday && nightWorkMins > 0) {
+        holidayNightStr = formatHoursPad(nightWorkMins);
+      }
+      if (holidayNightStr) totalHolidayNightMins += parseDurationToMins(holidayNightStr);
+
+      let leaveStr = '';
+      let leaveMinsForDay = 0;
+      if (ov.leave !== undefined) {
+        leaveStr = ov.leave;
+        const parsedManual = parseDurationToMins(leaveStr);
+        leaveMinsForDay = parsedManual > 0 ? parsedManual : (/مرخصی/.test(leaveStr) ? shiftDurationMins : 0);
+      } else if (!isHoliday && !tInRaw && !tOutRaw && !workStr && hasMonthExcel) {
+        leaveMinsForDay = shiftDurationMins;
+        leaveStr = formatHoursPad(shiftDurationMins);
+      } else if (rawLateMins > 30) {
+        leaveMinsForDay = rawLateMins;
+        leaveStr = formatHoursPad(rawLateMins);
+      }
+      totalLeaveMins += leaveMinsForDay;
+
+      const baseNote = raw?.notes?.length ? raw.notes.join(' · ') : '';
+      const noteStr = ov.note !== undefined ? ov.note : (baseNote || holidayTitle || '');
+      if (/غیبت/.test(leaveStr) || /غیبت/.test(noteStr)) explicitAbsentDays++;
+
+      days.push({
+        dayNum: d,
+        rowNo: fa.format(d),
+        dateStr: toFaDigits(`${monthObj.year}/${mm}/${dd}`),
+        weekday,
+        isFriday,
+        isHoliday,
+        dayType,
+        inRaw: tInRaw,
+        outRaw: tOutRaw,
+        in: tInHHMM ? toFaDigits(tInHHMM) : (tInRaw ? toFaDigits(tInRaw) : ''),
+        out: tOutHHMM ? toFaDigits(tOutHHMM) : (tOutRaw ? toFaDigits(tOutRaw) : ''),
+        work: workMinsVal > 0 ? formatHoursPad(workMinsVal) : (workStr ? toFaDigits(workStr) : ''),
+        lateRaw: lateStr,
+        late: lateStr ? toFaDigits(lateStr) : '',
+        overRaw: overStr,
+        over: overStr ? toFaDigits(overStr) : '',
+        holidayNightRaw: holidayNightStr,
+        holidayNight: holidayNightStr ? toFaDigits(holidayNightStr) : '',
+        leaveRaw: leaveStr,
+        leave: leaveStr ? toFaDigits(leaveStr) : '',
+        noteRaw: noteStr,
+        note: noteStr ? toFaDigits(noteStr) : ''
+      });
+    }
+    return {
+      days,
+      totalDays,
+      recordedDays,
+      insuranceDays: Math.max(0, totalDays - explicitAbsentDays),
+      hasEdits: Object.keys(personEdits).length > 0,
+      totalWorkFormatted: totalWorkMins > 0 ? formatHoursPad(totalWorkMins) : '',
+      totalLateFormatted: totalLateMins > 0 ? formatHoursPad(totalLateMins) : '',
+      totalOverFormatted: totalOverMins > 0 ? formatHoursPad(totalOverMins) : '',
+      totalHolidayNightFormatted: totalHolidayNightMins > 0 ? formatHoursPad(totalHolidayNightMins) : '',
+      totalLeaveFormatted: totalLeaveMins > 0 ? formatHoursPad(totalLeaveMins) : ''
+    };
+  };
+  const renderTimesheetPersonInner = (monthKey, personId) => {
+    const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
+    const p = getTimesheetPersonEntry(monthKey, personId);
+    if (!monthObj || !p) return renderTimesheetMonthInner(monthKey);
+    const rec = getMonthRecord(monthKey);
+    const pData = rec.byPerson?.[p.id] || null;
+    const sheet = buildPersonMonthlyA4Days(monthObj, pData, rec, p.id);
+    const isEdit = timesheetEditMode.value;
+    const editTableHtml = `
+      <section class="dhr-panel dhr-ts-edit-panel dhr-no-print">
+        <datalist id="ts-leave-opts">
+          <option value="09:00"></option>
+          <option value="05:00"></option>
+          <option value="02:00"></option>
+          <option value="01:00"></option>
+          <option value="مرخصی"></option>
+          <option value="مأموریت"></option>
+          <option value="غیبت"></option>
+        </datalist>
+        <div class="dhr-ts-edit-scroll">
+          <table class="dhr-table dhr-ts-edit-table">
+            <thead>
+              <tr>
+                <th style="width:34px">#</th>
+                <th style="width:66px">روز</th>
+                <th style="width:76px">تاریخ</th>
+                <th style="width:64px">نوع روز</th>
+                <th style="width:66px">ورود</th>
+                <th style="width:66px">خروج</th>
+                <th style="width:52px">کارکرد</th>
+                <th style="width:64px">تأخیر</th>
+                <th style="width:68px">اضافه‌کاری</th>
+                <th style="width:78px">تعطیل / شب</th>
+                <th style="width:66px">مرخصی</th>
+                <th style="min-width:170px">توضیحات</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sheet.days.map((d) => `
+                <tr data-edit-row="${d.dayNum}" class="${d.isHoliday ? 'is-holiday' : ''}">
+                  <td>${d.rowNo}</td>
+                  <td>${esc(d.weekday)}</td>
+                  <td>${d.dateStr}</td>
+                  <td><button type="button" class="dhr-ts-day-pill ${d.isHoliday ? 'is-holiday' : ''}" data-ts-toggle-daytype="${d.dayNum}" title="کلیک برای تغییر عادی / تعطیل">${esc(d.dayType)}</button></td>
+                  <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.inRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="in"></td>
+                  <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.outRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="out"></td>
+                  <td data-cell-work><b>${esc(d.work || '—')}</b></td>
+                  <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.lateRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="late"></td>
+                  <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.overRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="over"></td>
+                  <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.holidayNightRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="holidayNight"></td>
+                  <td><input class="dhr-ts-cell-input" list="ts-leave-opts" placeholder="—" value="${esc(d.leaveRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="leave"></td>
+                  <td><input class="dhr-ts-cell-input" placeholder="توضیح..." value="${esc(d.noteRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="note"></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `;
+    const monthTitleOnly = PERSIAN_MONTHS[monthObj.month - 1] || '';
+    const yearFaOnly = toFaDigits(monthObj.year);
+    const samandisLogoSrc = document.querySelector('.samandis-logo')?.getAttribute('src') || '';
+    return `
+      <div class="dhr-timesheet-inner">
+        <div class="dhr-ts-mini-bar ${isEdit ? 'is-wide' : ''} dhr-no-print">
+          <div class="dhr-ts-mini-right">
+            <button type="button" class="dhr-ts-mini-btn" data-action="back-timesheet-people">→ بازگشت</button>
+            <b>${esc(p.name)}</b>
+            <span>· ${esc(monthObj.label)}</span>
+            <em>بیمه ${fa.format(sheet.insuranceDays)} روز${pData ? ` · مرخصی ${esc(sheet.totalLeaveFormatted || '۰۰:۰۰')}` : ''}</em>
+          </div>
+          <div class="dhr-ts-mini-actions">
+            ${isEdit && sheet.hasEdits ? `<button type="button" class="dhr-ts-mini-btn is-danger" data-ts-reset-edits="${esc(p.id)}">بازگردانی</button>` : ''}
+            <button type="button" class="dhr-ts-mini-btn ${isEdit ? 'is-active' : ''}" data-ts-toggle-edit="${isEdit ? 'preview' : 'edit'}">${isEdit ? 'تأیید و پیش‌نمایش A4' : 'ویرایش'}</button>
+            <button type="button" class="dhr-ts-mini-btn is-primary" data-ts-print>چاپ / PDF</button>
+          </div>
+        </div>
+        ${isEdit ? editTableHtml : ''}
+        <div class="dhr-a4-stage ${isEdit ? 'is-hidden-on-screen' : ''}">
+          <article class="dhr-a4-sheet">
+            <header class="dhr-a4-header">
+              <div class="dhr-a4-org-title">شرکت سمندیس/ پروژه دارایی</div>
+              <div class="dhr-a4-title-center">
+                <h1>کارکرد ${esc(monthTitleOnly)} ماه ${yearFaOnly}</h1>
+                <div class="dhr-a4-person-sub">${esc(p.name)}</div>
+              </div>
+              <div class="dhr-a4-logo-wrap">${samandisLogoSrc ? `<img class="dhr-a4-logo" src="${esc(samandisLogoSrc)}" alt="نشان سمندیس">` : ''}</div>
+            </header>
+            <table class="dhr-a4-table">
+              <thead>
+                <tr>
+                  <th style="width:4.5%">ردیف</th>
+                  <th style="width:8.5%">روز</th>
+                  <th style="width:10.5%">تاریخ</th>
+                  <th style="width:6.5%">نوع روز</th>
+                  <th style="width:6.5%">ورود</th>
+                  <th style="width:6.5%">خروج</th>
+                  <th style="width:7%">کارکرد</th>
+                  <th style="width:6.5%">تأخیر</th>
+                  <th style="width:7.5%">اضافه‌کاری</th>
+                  <th style="width:9%">تعطیل‌کاری /<br>شب‌کاری</th>
+                  <th style="width:7.5%">مرخصی</th>
+                  <th style="width:19.5%">ملاحظات</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sheet.days.map((d) => `
+                  <tr class="${d.isHoliday ? 'is-holiday' : ''}">
+                    <td>${d.rowNo}</td>
+                    <td>${esc(d.weekday)}</td>
+                    <td>${d.dateStr}</td>
+                    <td class="${d.isHoliday ? 'dhr-day-holiday' : 'dhr-day-normal'}">${esc(d.dayType)}</td>
+                    <td>${esc(d.in)}</td>
+                    <td>${esc(d.out)}</td>
+                    <td><b>${esc(d.work)}</b></td>
+                    <td class="dhr-a4-late">${esc(d.late)}</td>
+                    <td class="dhr-a4-over">${esc(d.over)}</td>
+                    <td class="dhr-a4-hn">${esc(d.holidayNight)}</td>
+                    <td class="dhr-a4-leave">${esc(d.leave)}</td>
+                    <td class="dhr-a4-note-cell">${esc(d.note)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="4"><b>جمع کل کارکرد ماهانه (${esc(monthObj.label)})</b></td>
+                  <td colspan="2">کارکرد: <b>${fa.format(sheet.insuranceDays)} روز</b></td>
+                  <td><b>${esc(sheet.totalWorkFormatted)}</b></td>
+                  <td><b>${esc(sheet.totalLateFormatted)}</b></td>
+                  <td><b>${esc(sheet.totalOverFormatted)}</b></td>
+                  <td><b>${esc(sheet.totalHolidayNightFormatted)}</b></td>
+                  <td><b>${esc(sheet.totalLeaveFormatted)}</b></td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+            <footer class="dhr-a4-signatures">
+              <div><span>امضای پرسنل</span><i></i></div>
+              <div><span>تأیید سرپرست کارگاه / واحد</span><i></i></div>
+              <div><span>تأیید منابع انسانی / مدیر پروژه</span><i></i></div>
+            </footer>
+          </article>
+        </div>
+      </div>
+    `;
+  };
+  const renderTimesheetMonthInner = (monthKey) => {
+    const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
+    if (!monthObj) return `<div class="dhr-month-list" id="ts-month-list">${renderTimesheetMonths()}</div>`;
+    if (selectedTimesheetPerson.value) return renderTimesheetPersonInner(monthKey, selectedTimesheetPerson.value);
+    const rec = getMonthRecord(monthKey);
+    const files = rec.files || [];
+    const latestFile = files[files.length - 1] || null;
+    const byPerson = rec.byPerson || {};
+    const allPeople = [...state.personnel, ...(rec.extraPeople || [])];
+    const readyCount = allPeople.filter((p) => (byPerson[p.id]?.rows?.length || 0) > 0 || byPerson[p.id]).length;
+    const peopleCards = allPeople.map((p) => {
+      const initials = p.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('');
+      const pData = byPerson[p.id];
+      const statusHtml = pData
+        ? `<span class="dhr-badge">${fa.format(pData.rowsCount || pData.rows?.length || 0)} ردیف</span>`
+        : `<span class="dhr-badge muted">بدون تردد</span>`;
+      return `<article class="dhr-person-card dhr-ts-person-card" data-ts-open-person="${esc(p.id)}"><div class="dhr-person-name"><span class="dhr-person-avatar">${esc(initials)}</span><span><b>${esc(p.name)}</b><small>${p.code ? `کد ${esc(p.code)} · ` : ''}${esc(p.unit || 'پرسنل')}</small></span></div><div class="dhr-person-meta">${statusHtml}</div><div class="dhr-person-doc-actions"><button type="button" class="dhr-ts-mini-btn" data-ts-open-person="${esc(p.id)}">برگه A4</button></div></article>`;
+    }).join('');
+    return `
+      <div class="dhr-timesheet-inner">
+        <input type="file" id="ts-inner-file-input" class="dhr-file" accept=".xlsx,.xls,.csv,.ods">
+        <div class="dhr-ts-month-bar" data-month-drop="${monthObj.key}">
+          <div class="dhr-ts-mini-right">
+            <button type="button" class="dhr-ts-mini-btn" data-action="back-timesheet-months">→ بازگشت</button>
+            <b>${esc(monthObj.label)}</b>
+            <em>${fa.format(readyCount)} از ${fa.format(allPeople.length)} نفر</em>
+            ${latestFile ? `<span class="dhr-ts-file-chip" title="${esc(latestFile.name)}"><span>${esc(latestFile.name)}</span><button type="button" data-ts-del="${esc(latestFile.id)}" aria-label="حذف فایل">×</button></span>` : ''}
+          </div>
+          <div class="dhr-ts-mini-actions">
+            <button type="button" class="dhr-ts-mini-btn" data-ts-action="note" data-month="${monthObj.key}">یادداشت</button>
+            <button type="button" class="dhr-ts-mini-btn is-primary" data-ts-inner-upload>${latestFile ? 'جایگزینی اکسل' : '+ بارگذاری اکسل'}</button>
+          </div>
+        </div>
+        <section class="dhr-panel dhr-ts-people-panel">
+          <div class="dhr-person-list dhr-ts-compact-list" id="ts-month-people-list">${peopleCards}</div>
+        </section>
+      </div>
+    `;
+  };
+  const operations = () => {
+    if (selectedTimesheetMonth.value) return renderTimesheetMonthInner(selectedTimesheetMonth.value);
+    return `<div class="dhr-month-list" id="ts-month-list">${renderTimesheetMonths()}</div>`;
+  };
   const records = () => { const views = {contracts,training,organization}; return `${workspaceTabs('records',[['contracts','قرارداد و مدارک'],['training','آموزش و توسعه'],['organization','ساختار سازمانی']])}<div class="dhr-section-caption">پرونده‌های همکاری، سوابق تخصصی و ساختار تیم پروژه در یک بخش.</div>${views[workspace.records]()}`; };
   const organization = () => `<section class="dhr-panel dhr-card"><div class="dhr-toolbar"><b>ساختار سازمانی پروژه</b><button class="dhr-primary" data-action="add-unit">+ واحد جدید</button></div><div class="dhr-org">${state.units.map((unit) => { const members = state.personnel.filter((item) => item.unit === unit); return `<div class="dhr-org-unit"><b>${esc(unit)}</b><div>${members.map((member) => `<span>${esc(member.position)} · ${esc(member.name)}</span>`).join('') || '<span>بدون پرسنل</span>'}</div></div>`; }).join('')}</div></section>`;
   const pageContent = (page = currentPage.value) => { const pages = {dashboard,subcontractors,personnel,operations,records,attendance,work,leave,contracts,training,organization}; return pages[page]?.() || ''; };
-  const renderPage = () => { const target = document.querySelector('#hr-view .dhr'); if (!target) return; const content = pageContent(); const scopedPersonnel = currentPage.value === 'personnel' && personnelScopeName(); const title = scopedPersonnel ? `پرسنل · ${personnelScopeName()}` : tabName[currentPage.value]; const trail = currentPage.value === 'dashboard' ? '' : `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span>${scopedPersonnel ? `<span>${esc(personnelScopeName())}</span><span>‹</span>` : ''}<strong>${title}</strong></div>`; const description = currentPage.value === 'dashboard' ? 'نسخه آزمایشی · اطلاعات فقط در مرورگر شما ذخیره می‌شود.' : (scopedPersonnel ? 'فهرست پرسنل واحد انتخاب‌شده.' : `صفحه مستقل «${title}» در بخش منابع انسانی.`); const backBtn = currentPage.value === 'dashboard' ? '' : '<button type="button" class="dhr-back-btn" data-action="back-dashboard">→ بازگشت به داشبورد</button>'; target.innerHTML = `<div class="dhr-top"><div>${trail}<h2>${title}</h2><p>${description}</p></div><div class="dhr-actions">${backBtn}<button class="dhr-quiet" data-action="reset-demo">بازنشانی داده‌های دمو</button></div></div>${content}`; bind(target); };
+  const renderPage = () => { const target = document.querySelector('#hr-view .dhr'); if (!target) return; const content = pageContent(); const scopedPersonnel = currentPage.value === 'personnel' && personnelScopeName(); const activeMonthObj = currentPage.value === 'operations' && selectedTimesheetMonth.value ? getTimesheetMonths().find((m) => m.key === selectedTimesheetMonth.value) : null; const activeTsPerson = activeMonthObj && selectedTimesheetPerson.value ? getTimesheetPersonEntry(activeMonthObj.key, selectedTimesheetPerson.value) : null; const title = activeTsPerson ? `تایم‌شیت ${activeTsPerson.name} · ${activeMonthObj.label}` : (activeMonthObj ? `تایم‌شیت · ${activeMonthObj.label}` : (scopedPersonnel ? `پرسنل · ${personnelScopeName()}` : tabName[currentPage.value])); const trail = currentPage.value === 'dashboard' ? '' : (activeTsPerson ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><button type="button" data-action="back-timesheet-people">${esc(activeMonthObj.label)}</button><span>‹</span><strong>${esc(activeTsPerson.name)}</strong></div>` : (activeMonthObj ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><strong>${esc(activeMonthObj.label)}</strong></div>` : `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span>${scopedPersonnel ? `<span>${esc(personnelScopeName())}</span><span>‹</span>` : ''}<strong>${title}</strong></div>`)); const description = currentPage.value === 'dashboard' ? 'نسخه آزمایشی · اطلاعات فقط در مرورگر شما ذخیره می‌شود.' : (activeTsPerson ? `تایم‌شیت استخراج‌شده تمام روزهای ${activeTsPerson.name} در ${activeMonthObj.label}.` : (activeMonthObj ? `بارگذاری فایل اکسل کلی ${activeMonthObj.label} و مشاهده تایم‌شیت نفرات.` : (currentPage.value === 'operations' ? 'برای مشاهده جزئیات و بارگذاری فایل اکسل، ماه مورد نظر را انتخاب کنید.' : (scopedPersonnel ? 'فهرست پرسنل واحد انتخاب‌شده.' : `صفحه مستقل «${title}» در بخش منابع انسانی.`)))); const backBtn = activeTsPerson ? `<button type="button" class="dhr-back-btn" data-action="back-timesheet-people">→ بازگشت به نفرات ${esc(activeMonthObj.label)}</button>` : (activeMonthObj ? '<button type="button" class="dhr-back-btn" data-action="back-timesheet-months">→ بازگشت به ماه‌ها</button>' : (currentPage.value === 'dashboard' ? '' : '<button type="button" class="dhr-back-btn" data-action="back-dashboard">→ بازگشت به داشبورد</button>')); target.innerHTML = `<div class="dhr-top"><div>${trail}<h2>${title}</h2><p>${description}</p></div><div class="dhr-actions">${backBtn}<button class="dhr-quiet" data-action="reset-demo">بازنشانی داده‌های دمو</button></div></div>${content}`; bind(target); };
   const modalStack = [];
   let activeModalReopen = null;
   const pushModalBack = () => { if (activeModalReopen) modalStack.push(activeModalReopen); };
@@ -620,6 +1201,7 @@
   const openWorkspacePanel = (page) => {
     document.querySelector('#dhr-modal[open]')?.close();
     if (!page || page === 'dashboard') personnelScope.value = '';
+    if (page !== 'operations') { selectedTimesheetMonth.value = ''; selectedTimesheetPerson.value = ''; selectedTimesheetFileId.value = ''; timesheetEditMode.value = false; }
     currentPage.value = page || 'dashboard';
     renderPage();
   };
@@ -640,6 +1222,378 @@
     card.querySelectorAll('[data-event-id]').forEach((button) => button.addEventListener('click', (event) => { event.stopPropagation(); showHrEvent(state.hrEvents.find((item) => item.id === button.dataset.eventId)); }));
     card.onclick = () => openAllHrEvents();
     card.onkeydown = (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openAllHrEvents(); } };
+  };
+  const parseCsvPreview = (text) => {
+    const lines = String(text || '').trim().split(/\r?\n/).filter(Boolean);
+    if (!lines.length) return { headers: [], previewRows: [], allRows: [], rowsCount: 0 };
+    const delim = lines[0].includes(';') && !lines[0].includes(',') ? ';' : ',';
+    const splitRow = (line) => line.split(delim).map((cell) => cell.trim().replace(/^"|"$/g, ''));
+    const headers = splitRow(lines[0]);
+    const dataLines = lines.slice(1).map(splitRow);
+    return {
+      headers,
+      previewRows: dataLines.slice(0, 50),
+      allRows: dataLines,
+      rowsCount: dataLines.length
+    };
+  };
+  const parseXlsxBuffer = async (buffer) => {
+    try {
+      const bytes = new Uint8Array(buffer);
+      const view = new DataView(buffer);
+      let eocd = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) return { headers: [], previewRows: [], rowsCount: 0 };
+      const cdOffset = view.getUint32(eocd + 16, true);
+      const totalEntries = view.getUint16(eocd + 10, true);
+      const dec = new TextDecoder('utf-8');
+      const entries = {};
+      let ptr = cdOffset;
+      for (let idx = 0; idx < totalEntries && ptr + 46 <= bytes.length; idx++) {
+        if (view.getUint32(ptr, true) !== 0x02014b50) break;
+        const method = view.getUint16(ptr + 10, true);
+        const compSize = view.getUint32(ptr + 20, true);
+        const nameLen = view.getUint16(ptr + 28, true);
+        const extraLen = view.getUint16(ptr + 30, true);
+        const commentLen = view.getUint16(ptr + 32, true);
+        const localOffset = view.getUint32(ptr + 42, true);
+        const name = dec.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+        entries[name] = { method, compSize, localOffset };
+        ptr += 46 + nameLen + extraLen + commentLen;
+      }
+      const readZipXml = async (targetName) => {
+        const entry = entries[targetName];
+        if (!entry || entry.localOffset + 30 > bytes.length) return '';
+        const lNameLen = view.getUint16(entry.localOffset + 26, true);
+        const lExtraLen = view.getUint16(entry.localOffset + 28, true);
+        const start = entry.localOffset + 30 + lNameLen + lExtraLen;
+        const slice = bytes.subarray(start, start + entry.compSize);
+        if (entry.method === 0) return dec.decode(slice);
+        if (entry.method === 8 && typeof DecompressionStream !== 'undefined') {
+          const stream = new Blob([slice]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+          return await new Response(stream).text();
+        }
+        return '';
+      };
+      const sstXml = await readZipXml('xl/sharedStrings.xml');
+      const sharedStrings = [];
+      if (sstXml) {
+        const doc = new DOMParser().parseFromString(sstXml, 'application/xml');
+        doc.querySelectorAll('si').forEach((si) => sharedStrings.push(si.textContent || ''));
+      }
+      const relTargets = {};
+      const relsXml = await readZipXml('xl/_rels/workbook.xml.rels');
+      if (relsXml) {
+        const rDoc = new DOMParser().parseFromString(relsXml, 'application/xml');
+        rDoc.querySelectorAll('Relationship').forEach((rel) => {
+          const rid = rel.getAttribute('Id');
+          let target = (rel.getAttribute('Target') || '').replace(/^\/+/, '');
+          if (target && !target.startsWith('xl/')) target = `xl/${target}`;
+          if (rid && target) relTargets[rid] = target;
+        });
+      }
+      const sheetList = [];
+      const wbXml = await readZipXml('xl/workbook.xml');
+      if (wbXml) {
+        const wDoc = new DOMParser().parseFromString(wbXml, 'application/xml');
+        wDoc.querySelectorAll('sheet').forEach((sh) => {
+          const title = sh.getAttribute('name') || '';
+          const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || '';
+          const path = relTargets[rid];
+          if (path && entries[path]) sheetList.push({ title, path });
+        });
+      }
+      if (!sheetList.length) {
+        Object.keys(entries).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k)).sort().forEach((path, idx) => {
+          sheetList.push({ title: `Sheet${idx + 1}`, path });
+        });
+      }
+      if (!sheetList.length) return { headers: [], previewRows: [], allRows: [], rowsCount: 0 };
+      const colIndex = (ref = '') => {
+        const letters = (ref.match(/^[A-Z]+/i)?.[0] || '').toUpperCase();
+        let col = 0;
+        for (let i = 0; i < letters.length; i++) col = col * 26 + (letters.charCodeAt(i) - 64);
+        return Math.max(0, col - 1);
+      };
+      const excelFractionToTime = (valStr) => {
+        const num = Number(valStr);
+        if (!Number.isFinite(num) || num <= 0 || num >= 1) return valStr;
+        const minsTotal = Math.round(num * 1440);
+        const h = String(Math.floor(minsTotal / 60) % 24).padStart(2, '0');
+        const m = String(minsTotal % 60).padStart(2, '0');
+        return `${h}:${m}`;
+      };
+      const parseSheetRows = async (path) => {
+        const sheetXml = await readZipXml(path);
+        if (!sheetXml) return [];
+        const sDoc = new DOMParser().parseFromString(sheetXml, 'application/xml');
+        const rows = [];
+        sDoc.querySelectorAll('sheetData > row').forEach((rowEl) => {
+          const rowArr = [];
+          rowEl.querySelectorAll('c').forEach((c) => {
+            const idx = c.getAttribute('r') ? colIndex(c.getAttribute('r')) : rowArr.length;
+            const type = c.getAttribute('t');
+            let val = '';
+            if (type === 's') {
+              const si = Number(c.querySelector('v')?.textContent || 0);
+              val = sharedStrings[si] ?? '';
+            } else if (type === 'inlineStr') {
+              val = c.querySelector('is')?.textContent || '';
+            } else {
+              val = c.querySelector('v')?.textContent || c.textContent || '';
+            }
+            rowArr[idx] = String(val).trim();
+          });
+          if (rowArr.some((cell) => cell !== undefined && cell !== '')) {
+            rows.push(Array.from({ length: rowArr.length }, (_, i) => rowArr[i] || ''));
+          }
+        });
+        return rows;
+      };
+      const detectHeaderIdx = (rows) => {
+        const limit = Math.min(rows.length, 12);
+        let bestIdx = 0;
+        let bestScore = -1;
+        for (let i = 0; i < limit; i++) {
+          const nonEmpty = rows[i].filter(Boolean);
+          const joined = normalizeFa(nonEmpty.join(' '));
+          const kwScore = /نام|کد|پرسنل|تاریخ|ورود|خروج|ساعت|کارکرد|روز|name|code|date|time|in|out/.test(joined) ? 5 : 0;
+          const score = nonEmpty.length + kwScore;
+          if (score > bestScore) { bestScore = score; bestIdx = i; }
+        }
+        return bestIdx;
+      };
+      const nonEmptySheets = [];
+      for (const sh of sheetList) {
+        const raw = await parseSheetRows(sh.path);
+        if (!raw.length) continue;
+        const hIdx = detectHeaderIdx(raw);
+        const hRow = raw[hIdx] || raw[0];
+        const maxCols = Math.max(...raw.slice(hIdx).map((r) => r.length));
+        const headers = Array.from({ length: maxCols }, (_, i) => hRow[i] || `ستون ${fa.format(i + 1)}`);
+        const timeCols = headers.map((h) => /ورود|خروج|ساعت|زمان|کارکرد|تاخیر|تأخیر|اضافه|time|in|out|work|late|over/.test(normalizeFa(h)));
+        const dataRows = raw.slice(hIdx + 1).map((r) => Array.from({ length: maxCols }, (_, i) => {
+          const cell = r[i] || '';
+          return timeCols[i] ? excelFractionToTime(cell) : cell;
+        }));
+        nonEmptySheets.push({ title: sh.title, headers, dataRows });
+      }
+      if (!nonEmptySheets.length) return { headers: [], previewRows: [], allRows: [], rowsCount: 0 };
+      if (nonEmptySheets.length === 1) {
+        const one = nonEmptySheets[0];
+        return { headers: one.headers, previewRows: one.dataRows.slice(0, 60), allRows: one.dataRows, rowsCount: one.dataRows.length };
+      }
+      const baseHeaders = ['برگ / فرد', ...nonEmptySheets[0].headers];
+      const mergedRows = [];
+      nonEmptySheets.forEach((sh) => {
+        sh.dataRows.forEach((r) => {
+          mergedRows.push([sh.title, ...Array.from({ length: nonEmptySheets[0].headers.length }, (_, i) => r[i] || '')]);
+        });
+      });
+      return { headers: baseHeaders, previewRows: mergedRows.slice(0, 60), allRows: mergedRows, rowsCount: mergedRows.length };
+    } catch (_) {
+      return { headers: [], previewRows: [], allRows: [], rowsCount: 0 };
+    }
+  };
+  const parseTimesheetSpreadsheet = async (file) => {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    let parsed = { headers: [], previewRows: [], allRows: [], rowsCount: 0 };
+    if (ext === 'csv' && typeof file.text === 'function') {
+      parsed = parseCsvPreview(await file.text());
+    } else if (ext === 'xlsx' && typeof file.arrayBuffer === 'function') {
+      parsed = await parseXlsxBuffer(await file.arrayBuffer());
+    }
+    return { ext, parsed };
+  };
+  const matchRowToPersonnel = (headers, row) => {
+    const normCells = row.map((cell) => normalizeFa(cell));
+    for (const p of state.personnel) {
+      const nName = normalizeFa(p.name);
+      const nNameCompact = nName.replace(/\s+/g, '');
+      const nCode = normalizeFa(p.code);
+      const parts = nName.split(' ').filter(Boolean);
+      if (normCells.some((c) => {
+        const cCompact = c.replace(/\s+/g, '');
+        return c === nName || (nName && c.includes(nName)) || (nNameCompact && cCompact.includes(nNameCompact)) || (nCode && c === nCode) || (parts.length >= 2 && parts.every((part) => c.includes(part)));
+      })) {
+        return { type: 'known', id: p.id };
+      }
+    }
+    const nameCol = headers.findIndex((h) => /نام|کارمند|پرسنل|برگ|فرد|name|employee|user/.test(normalizeFa(h)));
+    const codeCol = headers.findIndex((h) => /کد|شماره|پرونده|پرسنلی|code|id|pin|ac-?no/.test(normalizeFa(h)));
+    const rawName = nameCol >= 0 ? String(row[nameCol] || '').trim() : '';
+    const rawCode = codeCol >= 0 ? String(row[codeCol] || '').trim() : '';
+    const keySource = normalizeFa(rawName || rawCode);
+    if (keySource && !/^(جمع|مجموع|کل|total|sum|نام|کارمند|تاریخ)$/.test(keySource)) {
+      return {
+        type: 'extra',
+        id: `extra-${keySource.replace(/\s+/g, '-')}`,
+        name: rawName || `کد ${rawCode}`,
+        code: rawCode
+      };
+    }
+    return null;
+  };
+  const ingestTimesheetFile = async (monthKey, file, status = '', note = undefined) => {
+    const { ext, parsed } = await parseTimesheetSpreadsheet(file);
+    const current = getMonthRecord(monthKey);
+    const { allRows, ...storable } = parsed;
+    const files = [...(current.files || []), {
+      id: uid(),
+      name: file.name,
+      size: file.size,
+      ext: ext || 'file',
+      uploadedAt: new Date().toISOString(),
+      ...storable
+    }];
+    const byPerson = { ...(current.byPerson || {}) };
+    const extraMap = new Map((current.extraPeople || []).map((item) => [item.id, item]));
+    const buckets = {};
+    (allRows || []).forEach((row) => {
+      const matched = matchRowToPersonnel(parsed.headers || [], row);
+      if (matched) {
+        if (matched.type === 'extra' && !extraMap.has(matched.id)) {
+          extraMap.set(matched.id, { id: matched.id, name: matched.name, code: matched.code, unit: 'استخراج‌شده از اکسل' });
+        }
+        buckets[matched.id] = buckets[matched.id] || [];
+        buckets[matched.id].push(row);
+      }
+    });
+    const matchedIds = Object.keys(buckets);
+    matchedIds.forEach((pid) => {
+      byPerson[pid] = {
+        fileName: file.name,
+        size: file.size,
+        ext: ext || 'file',
+        headers: parsed.headers || [],
+        rows: buckets[pid].slice(0, 500),
+        rowsCount: buckets[pid].length,
+        uploadedAt: new Date().toISOString()
+      };
+    });
+    state.monthlyTimesheets[monthKey] = {
+      ...current,
+      status: status !== '' ? status : (current.status || ''),
+      note: note !== undefined ? note : current.note,
+      files,
+      byPerson,
+      extraPeople: Array.from(extraMap.values())
+    };
+    save();
+    const label = getTimesheetMonths().find((m) => m.key === monthKey)?.label || monthKey;
+    const matchInfo = matchedIds.length ? ` و برای ${fa.format(matchedIds.length)} نفر استخراج شد` : '';
+    toast(`فایل «${file.name}» برای ${label} ثبت شد${parsed.rowsCount ? ` (${fa.format(parsed.rowsCount)} ردیف${matchInfo})` : ''}.`);
+  };
+  const openTimesheetFilePreview = (monthObj, fileRec, opts = {}) => {
+    const headers = fileRec.headers || [];
+    const rows = fileRec.previewRows || [];
+    const body = rows.length ? `
+      <div class="dhr-subpage-context"><i></i><span>پیش‌نمایش خروجی دستگاه:</span><b>${esc(fileRec.name)}</b><span>· ${fa.format(fileRec.rowsCount || rows.length)} ردیف</span></div>
+      <table class="dhr-table">
+        <thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map((r) => `<tr>${headers.map((_, i) => `<td>${esc(r[i] || '—')}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    ` : `<div class="dhr-empty"><b>فایل «${esc(fileRec.name)}» (${formatFileSize(fileRec.size)}) ذخیره شده است.</b>پیش‌نمایش جدولی مستقیم برای فرمت‌های XLSX و CSV فعال است؛ فایل‌های XLS قدیمی هم ثبت و نگهداری می‌شوند.</div>`;
+    modal(`پیش‌نمایش · ${esc(monthObj.label)}`, body, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => openTimesheetFilePreview(monthObj, fileRec, o) });
+  };
+  const openTimesheetNoteModal = (monthKey, opts = {}) => {
+    const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
+    if (!monthObj) return;
+    const rec = getMonthRecord(monthKey);
+    const body = `<div class="dhr-form">${selectField('status', 'وضعیت تایم‌شیت ماه', [['', 'خودکار (بر اساس فایل)'], ['pending', 'در انتظار بررسی'], ['revision', 'نیازمند اصلاح'], ['approved', 'تأیید شده']], rec.status || '', 'full')}<div class="dhr-field full"><label>یادداشت ماهانه</label><textarea name="note" placeholder="توضیحات، کسری یا جمع‌بندی تایم‌شیت این ماه...">${esc(rec.note || '')}</textarea></div></div>`;
+    modal(`وضعیت و یادداشت · ${esc(monthObj.label)}`, body, (values) => {
+      const current = getMonthRecord(monthKey);
+      state.monthlyTimesheets[monthKey] = { ...current, status: values.status || '', note: values.note || '' };
+      save();
+      toast('وضعیت و یادداشت ماه ذخیره شد.');
+    }, 'ذخیره', { ...opts, reopen: (o) => openTimesheetNoteModal(monthKey, o) });
+  };
+  const openTimesheetUploadModal = (defaultMonthKey = '', opts = {}) => {
+    const months = getTimesheetMonths();
+    const fallbackKey = months[months.length - 1]?.key || '1405-02';
+    const selectedKey = defaultMonthKey || fallbackKey;
+    const rec = getMonthRecord(selectedKey);
+    const body = `<div class="dhr-note">فایل تایم‌شیت ماهانه (Excel، CSV یا PDF) را انتخاب کنید؛ ردیف‌های فایل CSV بلافاصله قابل پیش‌نمایش هستند.</div><div class="dhr-form">${selectField('monthKey', 'ماه دوره', months.map((m) => [m.key, m.label]), selectedKey)}${selectField('status', 'وضعیت پس از بارگذاری', [['pending', 'در انتظار بررسی'], ['approved', 'تأیید شده'], ['revision', 'نیازمند اصلاح']], rec.status || 'pending')}<div class="dhr-field full"><label>انتخاب فایل تایم‌شیت</label><input name="file" type="file" accept=".xlsx,.xls,.csv,.pdf,.ods" required></div><div class="dhr-field full"><label>توضیح (اختیاری)</label><textarea name="note" placeholder="مثلاً تایم‌شیت نهایی کارگاه و دفتر فنی">${esc(rec.note || '')}</textarea></div></div>`;
+    modal('بارگذاری فایل تایم‌شیت ماهانه', body, (values, form) => {
+      const fileInput = form.querySelector('[name="file"]');
+      const file = fileInput?.files?.[0];
+      if (!file) { toast('لطفاً یک فایل انتخاب کنید.'); return false; }
+      const targetKey = values.monthKey || selectedKey;
+      ingestTimesheetFile(targetKey, file, values.status || 'pending', values.note).then(() => {
+        if (modalStack.length) {
+          const prev = modalStack.pop();
+          renderPage();
+          prev({ fromBack: true });
+        } else {
+          document.querySelector('#dhr-modal[open]')?.close();
+          renderPage();
+        }
+      });
+      return false;
+    }, 'ثبت فایل', { ...opts, reopen: (o) => openTimesheetUploadModal(selectedKey, o) });
+  };
+  const openTimesheetMonthModal = (monthKey, opts = {}) => {
+    const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
+    if (!monthObj) return;
+    const rec = getMonthRecord(monthKey);
+    const files = rec.files || [];
+    const body = `
+      <div class="dhr-panel">
+        <div class="dhr-subpage-context"><i></i><span>دوره ماهانه:</span><b>${esc(monthObj.label)}</b><span>·</span>${timesheetBadge(rec)}</div>
+        <div class="dhr-toolbar">
+          <div style="color:#5c758a;font-size:.78rem">${rec.note ? esc(rec.note) : 'فایل‌های تایم‌شیت مربوط به این ماه را در اینجا مدیریت کنید.'}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="dhr-quiet" data-ts-modal-note>وضعیت و یادداشت</button>
+            <button type="button" class="dhr-primary" data-ts-modal-upload>+ افزودن فایل به این ماه</button>
+          </div>
+        </div>
+        ${files.length ? `
+          <table class="dhr-table">
+            <thead><tr><th>نام فایل</th><th>فرمت / حجم</th><th>تعداد ردیف</th><th>عملیات</th></tr></thead>
+            <tbody>
+              ${files.map((f) => `
+                <tr>
+                  <td><b>${esc(f.name)}</b></td>
+                  <td>${esc((f.ext || '').toUpperCase())} · ${formatFileSize(f.size)}</td>
+                  <td>${f.rowsCount ? `${fa.format(f.rowsCount)} ردیف` : '—'}</td>
+                  <td>
+                    ${(f.previewRows || []).length ? `<button type="button" class="dhr-quiet" data-ts-preview="${esc(f.id)}">پیش‌نمایش</button> ` : ''}
+                    <button type="button" class="dhr-danger" data-ts-del="${esc(f.id)}">حذف</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        ` : '<div class="dhr-empty"><b>هنوز فایلی برای این ماه ثبت نشده است.</b>با دکمه «+ افزودن فایل به این ماه» فایل تایم‌شیت را بارگذاری کنید.</div>'}
+      </div>
+    `;
+    const dialog = modal(`تایم‌شیت · ${esc(monthObj.label)}`, body, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => openTimesheetMonthModal(monthKey, o) });
+    dialog.querySelector('[data-ts-modal-upload]')?.addEventListener('click', () => {
+      pushModalBack();
+      openTimesheetUploadModal(monthKey, { keepStack: true });
+    });
+    dialog.querySelector('[data-ts-modal-note]')?.addEventListener('click', () => {
+      pushModalBack();
+      openTimesheetNoteModal(monthKey, { keepStack: true });
+    });
+    dialog.querySelectorAll('[data-ts-preview]').forEach((btn) => btn.addEventListener('click', () => {
+      const f = (getMonthRecord(monthKey).files || []).find((item) => item.id === btn.dataset.tsPreview);
+      if (f) {
+        pushModalBack();
+        openTimesheetFilePreview(monthObj, f, { keepStack: true });
+      }
+    }));
+    dialog.querySelectorAll('[data-ts-del]').forEach((btn) => btn.addEventListener('click', () => {
+      const current = getMonthRecord(monthKey);
+      const nextFiles = (current.files || []).filter((item) => item.id !== btn.dataset.tsDel);
+      state.monthlyTimesheets[monthKey] = { ...current, files: nextFiles };
+      save();
+      toast('فایل حذف شد.');
+      renderPage();
+      openTimesheetMonthModal(monthKey, { keepStack: true });
+    }));
   };
   const openHrEvent = (record, opts = {}) => modal(record ? 'ویرایش رویداد منابع انسانی' : 'افزودن رویداد منابع انسانی', `<div class="dhr-form">${field('title','عنوان رویداد',record?.title || '')}${selectField('type','نوع رویداد',Object.entries(eventTypes).map(([value,[label]]) => [value,label]),record?.type || 'meeting')}${field('date','تاریخ برگزاری',record?.date || TODAY,'date')}${field('time','ساعت برگزاری',record?.time || '','time')}${field('related','واحد یا افراد مرتبط',record?.related || '')}<div class="dhr-field full"><label>توضیحات</label><textarea name="note">${esc(record?.note || '')}</textarea></div></div>`, (values) => { if (!values.title || !values.date || !values.related) { toast('عنوان، تاریخ و واحد یا افراد مرتبط را کامل کنید.'); return false; } if (record) Object.assign(record, values); else state.hrEvents.push({id:uid(),...values}); save(); toast(record ? 'رویداد به‌روزرسانی شد.' : 'رویداد جدید ثبت شد.'); }, 'ذخیره', { ...opts, reopen: (o) => openHrEvent(record ? (state.hrEvents.find((item) => item.id === record.id) || record) : null, o) });
   const showHrEvent = (record, opts = {}) => { if (!record) return; modal(eventTypeLabel(record.type), `<div class="dhr-event-detail"><span class="dhr-event-type ${eventTypes[record.type]?.[1] || 'other'}">${eventTypeLabel(record.type)}</span><h4>${esc(record.title)}</h4><p><b>تاریخ:</b> ${eventDate(record.date, true)}${record.time ? ` · ساعت ${esc(record.time)}` : ''}</p><p><b>مرتبط با:</b> ${esc(record.related)}</p>${record.note ? `<p class="dhr-note">${esc(record.note)}</p>` : ''}<div class="dhr-event-detail-actions"><button type="button" class="dhr-quiet" data-event-edit="${record.id}">ویرایش</button><button type="button" class="dhr-danger" data-event-delete="${record.id}">حذف</button></div></div>`, () => true, 'بستن', { ...opts, reopen: (o) => showHrEvent(state.hrEvents.find((item) => item.id === record.id) || record, o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelector('[data-event-edit]')?.addEventListener('click', () => { pushModalBack(); openHrEvent(record, { keepStack: true }); }); dialog.querySelector('[data-event-delete]')?.addEventListener('click', () => { state.hrEvents = state.hrEvents.filter((item) => item.id !== record.id); save(); if (modalStack.length) goModalBack(); else dialog.close(); renderPage(); toast('رویداد حذف شد.'); }); };
@@ -684,13 +1638,166 @@
     }
     root.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => { const page = button.dataset.page || 'dashboard'; if (page === 'dashboard') { document.querySelector('#dhr-modal[open]')?.close(); openWorkspacePanel(page); return; } openWorkspacePanel(page); }));
     root.querySelectorAll('[data-workspace]').forEach((button) => button.addEventListener('click', () => { const [group, section] = button.dataset.workspace.split(':'); workspace[group] = section; openWorkspacePanel(currentPage.value); }));
+    root.querySelectorAll('[data-ts-open-month]').forEach((btn) => btn.addEventListener('click', () => {
+      selectedTimesheetMonth.value = btn.dataset.tsOpenMonth;
+      selectedTimesheetPerson.value = '';
+      selectedTimesheetFileId.value = '';
+      timesheetEditMode.value = false;
+      renderPage();
+    }));
+    root.querySelectorAll('[data-action="back-timesheet-months"]').forEach((btn) => btn.addEventListener('click', () => {
+      selectedTimesheetMonth.value = '';
+      selectedTimesheetPerson.value = '';
+      selectedTimesheetFileId.value = '';
+      timesheetEditMode.value = false;
+      renderPage();
+    }));
+    root.querySelectorAll('[data-action="back-timesheet-people"]').forEach((btn) => btn.addEventListener('click', () => {
+      selectedTimesheetPerson.value = '';
+      timesheetEditMode.value = false;
+      renderPage();
+    }));
+    root.querySelectorAll('[data-ts-open-person]').forEach((btn) => btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      selectedTimesheetPerson.value = btn.dataset.tsOpenPerson;
+      timesheetEditMode.value = false;
+      renderPage();
+    }));
+    root.querySelectorAll('[data-ts-toggle-edit]').forEach((btn) => btn.addEventListener('click', () => {
+      timesheetEditMode.value = btn.dataset.tsToggleEdit === 'edit';
+      renderPage();
+    }));
+    root.querySelectorAll('[data-ts-reset-edits]').forEach((btn) => btn.addEventListener('click', () => {
+      if (!selectedTimesheetMonth.value || !selectedTimesheetPerson.value) return;
+      const cur = getMonthRecord(selectedTimesheetMonth.value);
+      const nextEdits = { ...(cur.edits || {}) };
+      delete nextEdits[selectedTimesheetPerson.value];
+      state.monthlyTimesheets[selectedTimesheetMonth.value] = { ...cur, edits: nextEdits };
+      save();
+      toast('تغییرات دستی این نفر به مقادیر اکسل بازگردانده شد.');
+      renderPage();
+    }));
+    const applyTimesheetEditField = (dNum, fieldName, val, tr) => {
+      if (!selectedTimesheetMonth.value || !selectedTimesheetPerson.value) return;
+      const mKey = selectedTimesheetMonth.value;
+      const pId = selectedTimesheetPerson.value;
+      const cur = getMonthRecord(mKey);
+      const edits = { ...(cur.edits || {}) };
+      const pEdits = { ...(edits[pId] || {}) };
+      pEdits[dNum] = { ...(pEdits[dNum] || {}), [fieldName]: val };
+      edits[pId] = pEdits;
+      state.monthlyTimesheets[mKey] = { ...cur, edits };
+      save();
+      if (fieldName === 'dayType' || fieldName === 'in' || fieldName === 'out') {
+        const monthObj = getTimesheetMonths().find((m) => m.key === mKey);
+        const pData = cur.byPerson?.[pId] || null;
+        const updated = monthObj ? buildPersonMonthlyA4Days(monthObj, pData, getMonthRecord(mKey), pId) : null;
+        const dayInfo = updated?.days?.find((d) => d.dayNum === dNum);
+        if (dayInfo && tr) {
+          tr.classList.toggle('is-holiday', dayInfo.isHoliday);
+          const pill = tr.querySelector('[data-ts-toggle-daytype]');
+          if (pill) { pill.textContent = dayInfo.dayType; pill.classList.toggle('is-holiday', dayInfo.isHoliday); }
+          const workCell = tr.querySelector('[data-cell-work]');
+          if (workCell) workCell.innerHTML = `<b>${esc(dayInfo.work || '—')}</b>`;
+          const lateIn = tr.querySelector('[data-ts-field="late"]');
+          if (lateIn && pEdits[dNum]?.late === undefined) lateIn.value = dayInfo.lateRaw;
+          const overIn = tr.querySelector('[data-ts-field="over"]');
+          if (overIn && pEdits[dNum]?.over === undefined) overIn.value = dayInfo.overRaw;
+          const hnIn = tr.querySelector('[data-ts-field="holidayNight"]');
+          if (hnIn && pEdits[dNum]?.holidayNight === undefined) hnIn.value = dayInfo.holidayNightRaw;
+          const leaveIn = tr.querySelector('[data-ts-field="leave"]');
+          if (leaveIn && pEdits[dNum]?.leave === undefined) leaveIn.value = dayInfo.leaveRaw;
+        }
+      }
+    };
+    root.querySelectorAll('[data-ts-toggle-daytype]').forEach((btn) => {
+      btn.addEventListener('click', (event) => {
+        const nextType = btn.textContent.trim() === 'تعطیل' ? 'عادی' : 'تعطیل';
+        applyTimesheetEditField(Number(btn.dataset.tsToggleDaytype), 'dayType', nextType, btn.closest('tr[data-edit-row]'));
+      });
+    });
+    root.querySelectorAll('[data-ts-edit-day]').forEach((el) => {
+      el.addEventListener('change', (event) => {
+        applyTimesheetEditField(Number(event.target.dataset.tsEditDay), event.target.dataset.tsField, event.target.value, event.target.closest('tr[data-edit-row]'));
+      });
+    });
+    root.querySelectorAll('[data-ts-print]').forEach((btn) => btn.addEventListener('click', () => {
+      if (timesheetEditMode.value) {
+        timesheetEditMode.value = false;
+        renderPage();
+        setTimeout(() => window.print(), 60);
+      } else {
+        window.print();
+      }
+    }));
+    const innerInput = root.querySelector('#ts-inner-file-input');
+    const innerDrop = root.querySelector('[data-ts-inner-upload]');
+    const dropZone = root.querySelector('.dhr-ts-month-bar') || innerDrop;
+    innerDrop?.addEventListener('click', () => innerInput?.click());
+    innerInput?.addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      if (!file || !selectedTimesheetMonth.value) return;
+      await ingestTimesheetFile(selectedTimesheetMonth.value, file);
+      const files = getMonthRecord(selectedTimesheetMonth.value).files || [];
+      selectedTimesheetFileId.value = files[files.length - 1]?.id || '';
+      event.target.value = '';
+      renderPage();
+    });
+    dropZone?.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      dropZone.classList.add('is-dragover');
+    });
+    dropZone?.addEventListener('dragleave', (event) => {
+      if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove('is-dragover');
+    });
+    dropZone?.addEventListener('drop', async (event) => {
+      event.preventDefault();
+      dropZone.classList.remove('is-dragover');
+      const file = event.dataTransfer?.files?.[0];
+      if (!file || !selectedTimesheetMonth.value) return;
+      await ingestTimesheetFile(selectedTimesheetMonth.value, file);
+      const files = getMonthRecord(selectedTimesheetMonth.value).files || [];
+      selectedTimesheetFileId.value = files[files.length - 1]?.id || '';
+      renderPage();
+    });
+    root.querySelector('[data-ts-action="note"]')?.addEventListener('click', (event) => {
+      openTimesheetNoteModal(event.currentTarget.dataset.month);
+    });
+    root.querySelectorAll('[data-ts-select-file]').forEach((btn) => btn.addEventListener('click', () => {
+      selectedTimesheetFileId.value = btn.dataset.tsSelectFile;
+      renderPage();
+    }));
+    root.querySelectorAll('[data-ts-del]').forEach((btn) => btn.addEventListener('click', () => {
+      if (!selectedTimesheetMonth.value) return;
+      const current = getMonthRecord(selectedTimesheetMonth.value);
+      const removed = (current.files || []).find((item) => item.id === btn.dataset.tsDel);
+      const nextFiles = (current.files || []).filter((item) => item.id !== btn.dataset.tsDel);
+      const nextByPerson = {};
+      if (nextFiles.length) {
+        Object.entries(current.byPerson || {}).forEach(([pid, pData]) => {
+          if (!removed || pData?.fileName !== removed.name) nextByPerson[pid] = pData;
+        });
+      }
+      const nextExtra = (current.extraPeople || []).filter((ep) => nextByPerson[ep.id]);
+      state.monthlyTimesheets[selectedTimesheetMonth.value] = {
+        ...current,
+        status: nextFiles.length ? current.status : (current.status === 'pending' ? '' : current.status),
+        files: nextFiles,
+        byPerson: nextByPerson,
+        extraPeople: nextExtra
+      };
+      if (selectedTimesheetFileId.value === btn.dataset.tsDel) selectedTimesheetFileId.value = nextFiles[nextFiles.length - 1]?.id || '';
+      save();
+      toast('فایل حذف شد.');
+      renderPage();
+    }));
     root.querySelector('[data-action="add-person"]')?.addEventListener('click', () => openPerson()); root.querySelector('#person-list')?.addEventListener('click', (event) => { const button = event.target.closest('button[data-action]'); if (!button) return; if (button.dataset.action === 'profile') profile(person(button.dataset.id)); if (button.dataset.action === 'person-document') openPersonDocument(person(button.dataset.id), button.dataset.category); });
     root.querySelector('#person-search')?.addEventListener('input', (event) => { root.querySelector('#person-list').innerHTML = renderPersonnelCards(event.target.value, root.querySelector('#person-filter')?.value || personnelScope.value); }); root.querySelector('#person-filter')?.addEventListener('change', (event) => { root.querySelector('#person-list').innerHTML = renderPersonnelCards(root.querySelector('#person-search').value,event.target.value); });
     root.querySelector('[data-action="add-attendance"]')?.addEventListener('click', () => openAttendance()); root.querySelectorAll('[data-action="edit-attendance"]').forEach((button) => button.addEventListener('click', () => openAttendance(state.attendance.find((item)=>item.id===button.dataset.id)))); root.querySelector('[data-action="import-csv"]')?.addEventListener('click', () => root.querySelector('#csv-file').click()); root.querySelector('#csv-file')?.addEventListener('change', async (event) => { const file = event.target.files[0]; if (!file) return; const [head,...lines] = (await file.text()).trim().split(/\r?\n/); const fields = head.split(',').map((item)=>item.trim().toLowerCase()); let added=0,invalid=0; lines.forEach((line) => { const data = Object.fromEntries(line.split(',').map((value,index)=>[fields[index],value.trim()])); const p = state.personnel.find((item)=>item.code === data.personnel_code); if (!p || !data.date) { invalid++; return; } const duplicate = state.attendance.some((item)=>item.personId===p.id && item.date===data.date); state.attendance.push({id:uid(),personId:p.id,date:data.date,in:data.check_in || '',out:data.check_out || '',source:'csv',status:duplicate ? 'duplicate' : (data.check_in && data.check_out ? 'normal' : 'incomplete'),reason:''}); added++; }); save(); renderPage(); toast(`${fa.format(added)} ردیف وارد شد؛ ${fa.format(invalid)} ردیف نامعتبر بود.`); });
     root.querySelector('[data-action="add-leave"]')?.addEventListener('click', openLeave); root.querySelectorAll('[data-action="review-leave"]').forEach((button)=>button.addEventListener('click',()=>{ state.leaves.find((item)=>item.id===button.dataset.id).status=button.dataset.status; save(); renderPage(); toast('وضعیت درخواست ثبت شد.'); }));
     root.querySelector('[data-action="add-contract"]')?.addEventListener('click',()=>openContract()); root.querySelectorAll('[data-action="edit-contract"]').forEach((button)=>button.addEventListener('click',()=>openContract(state.contracts.find((item)=>item.id===button.dataset.id))));
     root.querySelector('[data-action="add-training"]')?.addEventListener('click',()=>openTraining()); root.querySelectorAll('[data-action="training-detail"]').forEach((button)=>button.addEventListener('click',()=>openTraining(state.trainings.find((item)=>item.id===button.dataset.id)))); root.querySelector('#training-discipline')?.addEventListener('change',(event)=>{root.querySelector('#training-table tbody').innerHTML=renderTrainingRows(event.target.value,root.querySelector('#training-level').value)}); root.querySelector('#training-level')?.addEventListener('change',(event)=>{root.querySelector('#training-table tbody').innerHTML=renderTrainingRows(root.querySelector('#training-discipline').value,event.target.value)});
-    root.querySelector('[data-action="add-unit"]')?.addEventListener('click',()=>modal('واحد سازمانی جدید',field('unit','نام واحد'),(values)=>{ if (!state.units.includes(values.unit)) state.units.push(values.unit); save(); toast('واحد ثبت شد.'); })); root.querySelectorAll('[data-action="back-dashboard"]').forEach((btn)=>btn.addEventListener('click',()=>{ document.querySelectorAll('#hr-view .local-rail-link').forEach((item)=>item.classList.toggle('active', item.dataset.page === 'dashboard')); personnelScope.value = ''; currentPage.value = 'dashboard'; document.querySelector('#dhr-modal[open]')?.close(); renderPage(); })); root.querySelector('[data-action="reset-demo"]')?.addEventListener('click',()=>{ if (confirm('تمام داده‌های آزمایشی HR این مرورگر بازنشانی شود؟')) { state=seed();save();renderPage();toast('داده‌های دمو بازنشانی شدند.'); }});
+    root.querySelector('[data-action="add-unit"]')?.addEventListener('click',()=>modal('واحد سازمانی جدید',field('unit','نام واحد'),(values)=>{ if (!state.units.includes(values.unit)) state.units.push(values.unit); save(); toast('واحد ثبت شد.'); })); root.querySelectorAll('[data-action="back-dashboard"]').forEach((btn)=>btn.addEventListener('click',()=>{ document.querySelectorAll('#hr-view .local-rail-link').forEach((item)=>item.classList.toggle('active', item.dataset.page === 'dashboard')); personnelScope.value = ''; selectedTimesheetMonth.value = ''; selectedTimesheetPerson.value = ''; selectedTimesheetFileId.value = ''; timesheetEditMode.value = false; currentPage.value = 'dashboard'; document.querySelector('#dhr-modal[open]')?.close(); renderPage(); })); root.querySelector('[data-action="reset-demo"]')?.addEventListener('click',()=>{ if (confirm('تمام داده‌های آزمایشی HR این مرورگر بازنشانی شود؟')) { state=seed();timesheetEditMode.value=false;save();renderPage();toast('داده‌های دمو بازنشانی شدند.'); }});
   };
   document.addEventListener('click', (event) => {
     const button = event.target.closest('#hr-view .local-rail-link[data-page]');
@@ -698,6 +1805,10 @@
     event.stopImmediatePropagation();
     button.closest('.local-rail-list')?.querySelectorAll('.local-rail-link').forEach((item) => item.classList.toggle('active', item === button));
     personnelScope.value = '';
+    selectedTimesheetMonth.value = '';
+    selectedTimesheetPerson.value = '';
+    selectedTimesheetFileId.value = '';
+    timesheetEditMode.value = false;
     currentPage.value = button.dataset.page;
     renderPage();
   }, true);
@@ -733,7 +1844,7 @@
     #hr-view .dhr-event-detail p{margin:8px 0;color:#526e86;font-size:.8rem;line-height:1.8}
     #hr-view .dhr-event-type{display:inline-flex;padding:4px 8px;border-radius:99px;color:#fff;font-size:.68rem;font-weight:800}
     #hr-view .dhr-event-detail-actions{display:flex;gap:8px;margin-top:16px}
-  `; document.head.append(eventsStyle); const pane = view.querySelector('.module-pane') || view; pane.innerHTML = `<div class="section-hero"><h1>منابع انسانی</h1><p>مدیریت آزمایشی پرسنل، عملیات کارکرد، پرونده‌های همکاری و آموزش‌های تخصصی پروژه.</p></div><div class="dhr"></div><footer class="section-footer">نسخه دمو · داده‌ها فقط در مرورگر شما ذخیره می‌شوند.</footer>`; const rail = view.querySelector('.local-rail'); const railItems=[['dashboard','داشبورد','⌂'],['personnel','پرسنل','◌'],['operations','عملیات و کارکرد','◷'],['records','پرونده و توسعه','▣']]; if (rail) { const list=rail.querySelector('.local-rail-list'); if (list) list.innerHTML=railItems.map(([page,label,icon],index)=>`<button type="button" class="local-rail-link ${index === 0 ? 'active' : ''}" data-page="${page}" title="${label}"><i class="hr-rail-icon" aria-hidden="true">${icon}</i><span class="hr-rail-label">${label}</span></button>`).join(''); const persisted = localStorage.getItem('samandis.hr.rail.collapsed') === 'true'; view.classList.toggle('hr-rail-collapsed', persisted); const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'hr-rail-toggle'; toggle.title = 'باز و بسته کردن سایدبار'; toggle.setAttribute('aria-label', 'باز و بسته کردن سایدبار'); toggle.textContent = '‹'; rail.prepend(toggle); toggle.addEventListener('click', () => { view.classList.toggle('hr-rail-collapsed'); localStorage.setItem('samandis.hr.rail.collapsed', String(view.classList.contains('hr-rail-collapsed'))); }); rail.querySelectorAll('.local-rail-link').forEach((button)=>{ button.addEventListener('click',()=>{ rail.querySelectorAll('.local-rail-link').forEach((item)=>item.classList.toggle('active',item===button)); personnelScope.value=''; currentPage.value=button.dataset.page || 'dashboard'; renderPage(); }); }); } renderPage(); };
+  `; document.head.append(eventsStyle); const pane = view.querySelector('.module-pane') || view; pane.innerHTML = `<div class="section-hero"><h1>منابع انسانی</h1><p>مدیریت آزمایشی پرسنل، عملیات کارکرد، پرونده‌های همکاری و آموزش‌های تخصصی پروژه.</p></div><div class="dhr"></div><footer class="section-footer">نسخه دمو · داده‌ها فقط در مرورگر شما ذخیره می‌شوند.</footer>`; const rail = view.querySelector('.local-rail'); const railItems=[['dashboard','داشبورد','⌂'],['personnel','پرسنل','◌'],['operations','تایم‌شیت','◷'],['records','پرونده و توسعه','▣']]; if (rail) { const list=rail.querySelector('.local-rail-list'); if (list) list.innerHTML=railItems.map(([page,label,icon],index)=>`<button type="button" class="local-rail-link ${index === 0 ? 'active' : ''}" data-page="${page}" title="${label}"><i class="hr-rail-icon" aria-hidden="true">${icon}</i><span class="hr-rail-label">${label}</span></button>`).join(''); const persisted = localStorage.getItem('samandis.hr.rail.collapsed') === 'true'; view.classList.toggle('hr-rail-collapsed', persisted); const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'hr-rail-toggle'; toggle.title = 'باز و بسته کردن سایدبار'; toggle.setAttribute('aria-label', 'باز و بسته کردن سایدبار'); toggle.textContent = '‹'; rail.prepend(toggle); toggle.addEventListener('click', () => { view.classList.toggle('hr-rail-collapsed'); localStorage.setItem('samandis.hr.rail.collapsed', String(view.classList.contains('hr-rail-collapsed'))); }); rail.querySelectorAll('.local-rail-link').forEach((button)=>{ button.addEventListener('click',()=>{ rail.querySelectorAll('.local-rail-link').forEach((item)=>item.classList.toggle('active',item===button)); personnelScope.value=''; currentPage.value=button.dataset.page || 'dashboard'; renderPage(); }); }); } renderPage(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDemo); else setTimeout(initDemo, 0);
 })();
 
@@ -797,6 +1908,120 @@
       .dhr-modal-head-right{display:flex;align-items:center;gap:10px;min-width:0}
       .dhr-back-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #d5e2ec;border-radius:10px;padding:7px 12px;background:#f2f7fa;color:#1d496b;font:inherit;font-size:.76rem;font-weight:800;cursor:pointer;transition:background .15s ease,border-color .15s ease}
       .dhr-back-btn:hover{background:#e4eef5;border-color:#b7cede}
+      body.portal-body:has(#hr-view.is-active):not(:has(#hr-view .dhr-dashboard-four)) #hr-view.has-local-rail.is-active>.module-pane{overflow-y:auto!important}
+      #hr-view .dhr-month-list{display:grid;gap:12px;padding:0 0 8px;background:transparent}
+      #hr-view .dhr-month-card{display:flex;align-items:center;justify-content:flex-start;width:100%;padding:20px 22px;border:0;border-radius:18px;background:#edf1f9;color:#294c6c;font:inherit;text-align:right;box-shadow:0 8px 18px rgba(48,75,105,.08);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+      #hr-view .dhr-month-card:hover{transform:translateY(-2px);background:#e6edf8;box-shadow:0 12px 22px rgba(48,75,105,.13)}
+      #hr-view .dhr-month-card b{color:#294c6c;font-size:.92rem;font-weight:800}
+      #hr-view .dhr-timesheet-inner{display:grid;gap:14px}
+      #hr-view .dhr-ts-note-copy{color:#5c758a;font-size:.78rem}
+      #hr-view .dhr-ts-inner-upload-wrap{padding:16px}
+      #hr-view .dhr-ts-dropzone{display:grid;gap:6px;width:100%;padding:26px 20px;border:1.8px dashed #acc1da;border-radius:14px;background:#f5f8fd;color:#2d5274;text-align:center;font:inherit;cursor:pointer;transition:background .16s ease,border-color .16s ease}
+      #hr-view .dhr-ts-dropzone:hover,#hr-view .dhr-ts-dropzone.is-dragover{background:#e9f1fb;border-color:#2c5678}
+      #hr-view .dhr-ts-dropzone b{font-size:.86rem;color:#21486b}
+      #hr-view .dhr-ts-dropzone small{font-size:.73rem;color:#627c95}
+      #hr-view .dhr-ts-preview-box{border-top:1px solid #e8eff3}
+      #hr-view .dhr-ts-table-scroll{overflow-x:auto;max-height:420px}
+      #hr-view tr.is-active-file{background:#f3f7fc}
+      #hr-view .dhr-ts-person-card{cursor:pointer;transition:border-color .16s ease,background .16s ease}
+      #hr-view .dhr-ts-person-card:hover{border-color:#bfd2e2;background:#f9fcff}
+      #hr-view .module-pane:has(.dhr-timesheet-inner)>.section-hero{display:none!important}
+      #hr-view .dhr:has(.dhr-timesheet-inner)>.dhr-top{display:none!important}
+      #hr-view .dhr:has(.dhr-timesheet-inner){padding:14px 20px 20px}
+      #hr-view .dhr-ts-mini-bar,#hr-view .dhr-ts-month-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%;margin:0 auto;padding:7px 11px;box-sizing:border-box;border:1px solid #dfe7ef;border-radius:11px;background:rgba(255,255,255,.9)}
+      #hr-view .dhr-ts-mini-bar{max-width:210mm}
+      #hr-view .dhr-ts-month-bar.is-dragover{border-color:#2c5678;background:#eef5fd}
+      #hr-view .dhr-ts-file-chip{display:inline-flex;align-items:center;gap:5px;max-width:210px;padding:2px 8px;border:1px solid #d4e2ec;border-radius:99px;background:#f7fafc;color:#2b5170;font-size:.69rem}
+      #hr-view .dhr-ts-file-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #hr-view .dhr-ts-file-chip button{border:0;padding:0 2px;background:transparent;color:#9b4545;font-size:.82rem;line-height:1;cursor:pointer}
+      #hr-view .dhr-ts-people-panel{border-radius:14px}
+      #hr-view .dhr-ts-compact-list{gap:7px;padding:10px}
+      #hr-view .dhr-ts-compact-list .dhr-person-card{grid-template-columns:minmax(180px,1fr) auto auto;padding:9px 13px;border-radius:11px;gap:12px}
+      #hr-view .dhr-ts-compact-list .dhr-person-avatar{width:31px;height:31px;border-radius:9px;font-size:.73rem}
+      #hr-view .dhr-ts-compact-list .dhr-person-name b{font-size:.79rem}
+      #hr-view .dhr-ts-compact-list .dhr-person-name small{margin-top:2px;font-size:.67rem}
+      #hr-view .dhr-ts-mini-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.74rem;color:#5a738a}
+      #hr-view .dhr-ts-mini-right b{color:#1d496b;font-size:.8rem}
+      #hr-view .dhr-ts-mini-right em{font-style:normal;padding:2px 8px;border-radius:99px;background:#eef4f8;color:#355873;font-size:.69rem;font-weight:700}
+      #hr-view .dhr-ts-mini-actions{display:flex;align-items:center;gap:6px}
+      #hr-view .dhr-ts-mini-btn{border:1px solid #d5e2ec;border-radius:8px;padding:5px 11px;background:#f7fafc;color:#1d496b;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer;transition:background .14s ease,border-color .14s ease}
+      #hr-view .dhr-ts-mini-btn:hover{background:#ebf2f7;border-color:#b8cedf}
+      #hr-view .dhr-ts-mini-btn.is-primary,#hr-view .dhr-ts-mini-btn.is-active{border-color:#1d496b;background:#1d496b;color:#fff}
+      #hr-view .dhr-ts-mini-btn.is-primary:hover,#hr-view .dhr-ts-mini-btn.is-active:hover{background:#163a56}
+      #hr-view .dhr-people-shell{display:grid;gap:14px}
+      #hr-view .dhr-people-topbar{border-radius:16px;box-shadow:0 6px 16px rgba(48,75,105,.06)}
+      #hr-view .dhr-people-topbar .dhr-toolbar{padding:10px 14px}
+      #hr-view .dhr-people-cards{display:grid;gap:12px;padding:0 0 8px;background:transparent}
+      #hr-view .dhr-people-cards .dhr-person-card{border:0;border-radius:18px;padding:15px 18px;background:#edf1f9;color:#294c6c;box-shadow:0 8px 18px rgba(48,75,105,.08);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+      #hr-view .dhr-people-cards .dhr-person-card:hover{transform:translateY(-2px);background:#e6edf8;box-shadow:0 12px 22px rgba(48,75,105,.13)}
+      #hr-view .dhr-people-cards .dhr-person-avatar{background:rgba(255,255,255,.82);color:#275574}
+      #hr-view .dhr-people-cards .dhr-person-doc-actions{gap:8px}
+      #hr-view .dhr-people-cards .dhr-document-links{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+      #hr-view .dhr-people-cards .dhr-person-doc-actions button{border:0;border-radius:10px;padding:7px 11px;background:rgba(255,255,255,.82);color:#285474;box-shadow:0 2px 6px rgba(48,75,105,.05)}
+      #hr-view .dhr-people-cards .dhr-person-doc-actions button:hover{background:#fff}
+      @font-face{font-family:'B Nazanin';src:local('B Nazanin'),local('BNazanin'),local('B-Nazanin'),local('Nazanin');font-display:swap}
+      #hr-view .dhr-a4-stage{display:flex;justify-content:flex-start;padding:8px 4px 18px;overflow-x:auto}
+      @media(min-width:1180px){#hr-view .dhr-a4-stage{justify-content:center}}
+      #hr-view .dhr-a4-sheet{flex:0 0 auto;width:210mm;min-width:210mm;min-height:297mm;padding:8mm 7mm;box-sizing:border-box;border:1px solid #d5dfe8;border-radius:4px;background:#fff;color:#111d2b;box-shadow:0 14px 36px rgba(17,34,58,.15);display:flex;flex-direction:column;gap:8px;direction:rtl}
+      #hr-view .dhr-a4-sheet,#hr-view .dhr-a4-sheet *{font-family:'B Nazanin','BNazanin','B-Nazanin','Nazanin','Tahoma','Ravi',sans-serif!important}
+      #hr-view .dhr-a4-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding-bottom:8px;border-bottom:2px solid #1d496b}
+      #hr-view .dhr-a4-org-title{text-align:right;align-self:start;color:#274663;font-size:.88rem;font-weight:700}
+      #hr-view .dhr-a4-title-center{text-align:center}
+      #hr-view .dhr-a4-title-center h1{margin:0;color:#143652;font-size:1.35rem;font-weight:800;line-height:1.45}
+      #hr-view .dhr-a4-person-sub{margin-top:2px;color:#1d496b;font-size:1.05rem;font-weight:700}
+      #hr-view .dhr-a4-logo-wrap{display:flex;justify-content:flex-end;align-items:center}
+      #hr-view .dhr-a4-logo{width:46px;height:46px;object-fit:contain}
+      #hr-view .dhr-a4-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.78rem}
+      #hr-view .dhr-a4-table th,#hr-view .dhr-a4-table td{border:1px solid #9ab0c2;padding:2.5px 3px;text-align:center;line-height:1.3;height:21px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #hr-view .dhr-a4-table thead th{background:#edf3f8;color:#143652;font-weight:800;font-size:.73rem;white-space:normal;line-height:1.15}
+      #hr-view .dhr-a4-table tbody tr.is-holiday{background:#fff3f3}
+      #hr-view .dhr-a4-table td.dhr-day-holiday{color:#c62828;font-weight:800}
+      #hr-view .dhr-a4-table td.dhr-day-normal{color:#2f4e68}
+      #hr-view .dhr-a4-table td.dhr-a4-late{color:#9b5b15;font-size:.75rem}
+      #hr-view .dhr-a4-table td.dhr-a4-over{color:#1d6b4b;font-weight:700;font-size:.75rem}
+      #hr-view .dhr-a4-table td.dhr-a4-hn{color:#5b3a82;font-weight:700;font-size:.75rem}
+      #hr-view .dhr-a4-table td.dhr-a4-leave{color:#8c3b3b;font-weight:700;font-size:.75rem}
+      #hr-view .dhr-a4-table td.dhr-a4-note-cell{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #hr-view .dhr-a4-table tfoot td{background:#eef4f9;color:#143652;font-size:.79rem;padding:5px 6px}
+      #hr-view .dhr-a4-stage.is-hidden-on-screen{display:none}
+      #hr-view .dhr-ts-mini-bar.is-wide{max-width:none}
+      #hr-view .dhr-ts-mini-btn.is-danger{border-color:#e9c3c1;background:#fff4f4;color:#a63f3b}
+      #hr-view .dhr-ts-edit-panel{border-radius:14px}
+      #hr-view .dhr-ts-edit-scroll{overflow:auto;max-height:calc(100vh - 185px)}
+      #hr-view .dhr-ts-edit-table{min-width:860px}
+      #hr-view .dhr-ts-edit-table thead th{position:sticky;top:0;z-index:2;background:#f4f8fb;font-size:.7rem;white-space:nowrap;padding:8px 5px}
+      #hr-view .dhr-ts-edit-table td{padding:5px 4px;font-size:.72rem;text-align:center;vertical-align:middle}
+      #hr-view .dhr-ts-edit-table tr.is-holiday{background:#fff6f6}
+      #hr-view .dhr-ts-day-pill{width:54px;padding:4px 6px;border:1px solid #d5e2ec;border-radius:7px;background:#f4f8fb;color:#274c6b;font:inherit;font-size:.7rem;font-weight:700;cursor:pointer}
+      #hr-view .dhr-ts-day-pill.is-holiday{border-color:#eab8b8;background:#ffefef;color:#c62828}
+      #hr-view .dhr-ts-cell-input{width:100%;min-width:0;box-sizing:border-box;border:1px solid #dfe8ef;border-radius:7px;padding:4px 6px;background:#fff;color:#1b3854;font:inherit;font-size:.71rem;text-align:center}
+      #hr-view .dhr-ts-cell-input:focus{outline:0;border-color:#315d7e;background:#fbfdff}
+      #hr-view .dhr-ts-cell-input[data-ts-field="note"]{text-align:right}
+      #hr-view .dhr-a4-signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:auto;padding-top:10px}
+      #hr-view .dhr-a4-signatures>div{display:grid;gap:22px;padding:7px 10px;border:1px dashed #9fb2c2;border-radius:4px;text-align:center;font-size:.72rem;color:#334e66;font-weight:700}
+      #hr-view .dhr-a4-signatures i{display:block;border-bottom:1px solid #bfd0dd;height:1px}
+      @page{size:A4 portrait;margin:6mm}
+      @media print{
+        body:has(#hr-view.is-active .dhr-a4-sheet) #portal-home,
+        body:has(#hr-view.is-active .dhr-a4-sheet) .portal-header,
+        body:has(#hr-view.is-active .dhr-a4-sheet) .top-navigation,
+        body:has(#hr-view.is-active .dhr-a4-sheet) .sidebar-nav,
+        body:has(#hr-view.is-active .dhr-a4-sheet) #hr-view>.local-rail,
+        body:has(#hr-view.is-active .dhr-a4-sheet) #hr-view>.module-pane>.section-hero,
+        body:has(#hr-view.is-active .dhr-a4-sheet) #hr-view>.module-pane>.section-footer,
+        body:has(#hr-view.is-active .dhr-a4-sheet) #hr-view .dhr-top,
+        body:has(#hr-view.is-active .dhr-a4-sheet) #hr-view .dhr-no-print,
+        body:has(#hr-view.is-active .dhr-a4-sheet) .dhr-toast{display:none!important}
+        body:has(#hr-view.is-active .dhr-a4-sheet){margin:0!important;padding:0!important;background:#fff!important}
+        body:has(#hr-view.is-active .dhr-a4-sheet) #hr-view,
+        body:has(#hr-view.is-active .dhr-a4-sheet) #hr-view>.module-pane,
+        body:has(#hr-view.is-active .dhr-a4-sheet) #hr-view .dhr{position:static!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;overflow:visible!important}
+        #hr-view .dhr-a4-stage{display:block!important;padding:0!important;overflow:visible!important}
+        #hr-view .dhr-a4-sheet{width:100%!important;min-width:0!important;min-height:0!important;padding:3mm 4mm!important;margin:0!important;border:0!important;box-shadow:none!important;gap:5px!important}
+        #hr-view .dhr-a4-table{font-size:9.5pt!important}
+        #hr-view .dhr-a4-table th,#hr-view .dhr-a4-table td{padding:2px 2px!important;height:17px!important}
+        #hr-view .dhr-a4-signatures>div{gap:16px!important;padding:5px 8px!important}
+      }
       @media(max-width:820px){#dhr-modal.dhr-modal-unified,body:has(#hr-view.hr-rail-collapsed) #dhr-modal.dhr-modal-unified{top:0;right:0;bottom:0;left:0;width:calc(100vw - 24px);height:min(560px,calc(100vh - 24px))}}
       @media(max-width:640px){#dhr-modal .dhr-hist-summary{grid-template-columns:1fr}}
     `;
