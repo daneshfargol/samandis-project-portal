@@ -941,188 +941,6 @@
       </div>
     `;
   };
-  const payFixed = {base:'حقوق پایه',food:'بن و خواربار',house:'حق مسکن',married:'حق تأهل',child:'حق اولاد'};
-  const payExtra = {mission:'حق مأموریت',bonus:'پاداش',other:'سایر مزایا و معوقات'};
-  const payLess = {loan:'وام',advance:'مساعده',insurance:'بیمه تکمیلی',paid:'علی‌الحساب',less:'سایر کسورات'};
-  const payTime = {work:'کارکرد',over:'اضافه‌کاری',holiday:'تعطیل‌کاری',night:'شب‌کاری',late:'کسر کار',leave:'مرخصی'};
-  const payText = {national:'کد ملی',father:'نام پدر',place:'محل صدور',iban:'شماره شبا',note:'ملاحظات'};
-  const payCalc = (time,v) => {
-    const sum = keys => Object.keys(keys).reduce((a,k)=>a+(v[k]||0),0);
-    const fixed = sum(payFixed);
-    const responsibility = v.resp ?? (v.agreed == null ? 0 : v.agreed-fixed);
-    const monthly = fixed + responsibility;
-    const hours = {over:v.overRate,holiday:v.holidayRate,night:v.nightRate,late:v.lateRate};
-    const amount = k => v[k+'Pay'] ?? Math.round(time[k]*(hours[k]||0)/60);
-    const overtime=amount('over'), holiday=amount('holiday'), night=amount('night'), late=amount('late');
-    const gross=monthly+overtime+holiday+night+sum(payExtra);
-    const deductions=late+sum(payLess);
-    const missing=Object.keys(hours).filter(k=>time[k] && hours[k]==null && v[k+'Pay']==null);
-    const status=!time.work?'بدون کارکرد':v.agreed==null && v.base==null?'ثبت حقوق':responsibility<0?'بررسی حق مسئولیت':
-      v.agreed!=null && monthly!==v.agreed?'مغایرت توافقی':missing.length?'تکمیل '+missing.map(k=>payTime[k]).join('، '):gross<deductions?'بررسی کسورات':'محاسبه شد';
-    return {responsibility,monthly,overtime,holiday,night,late,gross,deductions,net:status==='محاسبه شد'?gross-deductions:null,status};
-  };
-  const payRows = month => {
-    const rec=getMonthRecord(month.key);
-    return [...state.personnel,...rec.extraPeople].map(p=>{
-      const sheet=buildPersonMonthlyA4Days(month,rec.byPerson[p.id],rec,p.id);
-      const time={work:0,over:0,late:0,night:0,holiday:0,leave:0,days:0};
-      for(const d of sheet.days){
-        const work=parseDurationToMins(d.work);
-        if(work)time.days++;
-        time.work+=work;
-        time.over+=parseDurationToMins(d.overRaw);
-        time.late+=parseDurationToMins(d.lateRaw);
-        time[d.isHoliday?'holiday':'night']+=parseDurationToMins(d.holidayNightRaw);
-        time.leave+=parseDurationToMins(d.leaveRaw)||(/مرخصی/.test(d.leaveRaw)?(d.weekday==='پنجشنبه'?300:540):0);
-      }
-      if(!time.work)time.leave=0;
-      return {p,time,v:state.payroll?.[month.key]?.[p.id]||{}};
-    });
-  };
-  const payMoney = n=>n==null?'—':fa.format(n);
-  const payClock = n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-  function showPayroll(month){
-    const rows=payRows(month);
-    const box=document.createElement('dialog');
-    box.dir='rtl';
-    box.className='pay-box';
-    box.innerHTML=`<style>
-      .pay-box{font:inherit;color:#1d496b;border:none;padding:0;background:#f6f8fa;border-radius:20px;width:min(1190px,95vw);max-height:90vh;box-shadow:0 20px 90px #16354a40}
-      .pay-box::backdrop{background:#102a43a3}
-      .pay-box header,.pay-box footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:white;padding:15px 20px}
-      .pay-box header b,.pay-box footer b{margin-left:auto}
-      .pay-box button{font:inherit;font-size:.79rem;padding:8px 13px;border:0;border-radius:10px;color:#20516c;background:#e7eff5;cursor:pointer}
-      .pay-box button:hover{filter:brightness(.94)}
-      .pay-box button.primary{background:#215774;color:white}
-      .pay-box .pay-scroll{overflow:auto;max-height:60vh}
-      .pay-box table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;font-size:.8rem}
-      .pay-box th,.pay-box td{padding:10px 13px;text-align:right;border-bottom:1px solid #e8edf1;background:white}
-      .pay-box th{position:sticky;top:0;background:#e7eef3;z-index:1}
-      .pay-box tr>:first-child{position:sticky;right:0}
-      .pay-box th:first-child{z-index:2}
-      .pay-box small{display:block;color:#6b7986;font-size:.72rem;margin-top:3px}
-      .pay-box .net{color:#116658;font-weight:800}
-      .pay-box .pay-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;padding:16px 20px}
-      .pay-fields label{font-size:.78rem;display:grid;gap:4px}
-      .pay-fields input{min-width:0;width:100%;box-sizing:border-box;border:1px solid #ccdbe4;border-radius:9px;padding:8px;font:inherit;background:white;color:#183957}
-      .pay-fields h4,.pay-fields p{grid-column:1/-1;margin:4px 0 0;font-size:.83rem}
-      .pay-box footer{font-size:.8rem;position:sticky;bottom:0;z-index:3}
-      .pay-box output{margin-left:auto}
-    </style><header><b>لیست حقوق · ${esc(month.label)}<small>کارگاه دارایی · ریال</small></b><button class="primary" data-export>خروجی اکسل</button><button data-close>بستن</button></header><div class="pay-scroll"></div><footer></footer>`;
-    document.body.append(box);
-    box.onclose=()=>box.remove();
-    box.querySelector('[data-close]').onclick=()=>box.close();
-    box.querySelector('[data-export]').onclick=()=>exportPayroll(month,rows);
-    function paint(){
-      let total=0,count=0;
-      const body=rows.map(({p,time,v},i)=>{
-        const c=payCalc(time,v);
-        if(c.net!=null){count++;total+=c.net;}
-        return `<tr><td><button data-edit="${i}">${esc(p.name)} ‹</button><small>${esc(c.status)}</small></td><td>${fa.format(time.days)}</td><td dir="ltr">${toFaDigits(payClock(time.work))}</td><td dir="ltr">${toFaDigits(payClock(time.over))}</td><td>${payMoney(v.agreed??v.base)}</td><td>${payMoney(c.responsibility)}</td><td>${payMoney(c.gross)}</td><td>${payMoney(c.deductions)}</td><td class="net">${payMoney(c.net)}</td></tr>`;
-      }).join('');
-      box.querySelector('.pay-scroll').innerHTML='<table><thead><tr>'+['نام و ویرایش','روز حضور','کارکرد','اضافه‌کاری','توافقی یا پایه','حق مسئولیت','ناخالص','کسورات','خالص'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
-      box.querySelector('footer').innerHTML=`<b>جمع خالص ${fa.format(count)} از ${fa.format(rows.length)} نفر · ${count?payMoney(total):'—'} ریال</b><span>پیش‌نویس · ذخیره فقط در همین مرورگر</span>`;
-      box.querySelectorAll('[data-edit]').forEach(btn=>btn.onclick=()=>edit(rows[+btn.dataset.edit]));
-    }
-    function edit(row){
-      const {p,v,time}=row;
-      const formBox=document.createElement('dialog');
-      formBox.className='pay-box'; formBox.dir='rtl';formBox.style.width='min(800px,94vw)';
-      const fields=obj=>Object.entries(obj).map(([k,label])=>`<label>${label}<input name="${k}" ${k in payText?'':'inputmode="numeric" dir="ltr"'} value="${esc(v[k]??'')}" maxlength="100"></label>`).join('');
-      formBox.innerHTML=`<form><header><b>${esc(p.name)} · ${esc(month.label)}<small>مبالغ به ریال · ساعت و دقیقه</small></b><button type="button">انصراف</button></header>
-      <div class="pay-fields"><p>${Object.entries(payTime).map(([k,t])=>t+' '+toFaDigits(payClock(time[k]))).join(' · ')}</p>
-      <h4>حقوق همین ماه</h4>${fields({agreed:'حقوق توافقی ماه',...payFixed,resp:'حق مسئولیت دستی'})}
-      <p>حق مسئولیت خالی باشد، ماندهٔ توافقی پس از کسر پایه و مزایای ثابت محاسبه می‌شود.</p>
-      <h4>نرخ هر ساعت</h4>${fields({overRate:'اضافه‌کاری',holidayRate:'تعطیل‌کاری',nightRate:'شب‌کاری',lateRate:'کسر کار'})}
-      <h4>مبلغ دستی به‌جای محاسبهٔ ساعتی</h4>${fields({overPay:'اضافه‌کاری',holidayPay:'تعطیل‌کاری',nightPay:'شب‌کاری',latePay:'کسر کار'})}
-      <h4>سایر مزایا</h4>${fields(payExtra)}<h4>کسورات</h4>${fields(payLess)}
-      <h4>اطلاعات تکمیلی</h4>${fields(payText)}</div>
-      <footer><output></output><button class="primary">ذخیره</button></footer></form>`;
-      document.body.append(formBox);
-      formBox.onclose=()=>formBox.remove();
-      formBox.querySelector('button').onclick=()=>formBox.close();
-      const form=formBox.querySelector('form'),out=form.querySelector('output');
-      function update(){
-        const data={};
-        for(const [k,value] of new FormData(form)){
-          if(!value.trim())continue;
-          if(k in payText){data[k]=value.trim();continue;}
-          const n=normalizeFa(value).replace(/[,٬ ]/g,'');
-          if(!/^\d{1,13}$/.test(n)){out.textContent='مبلغ را به ریال و با عدد صحیح وارد کنید.';return;}
-          data[k]=Number(n);
-        }
-        const c=payCalc(time,data);
-        out.textContent='حق مسئولیت '+payMoney(c.responsibility)+' · '+(c.net==null?c.status:'خالص '+payMoney(c.net));
-        return data;
-      }
-      form.oninput=update;
-      form.onsubmit=e=>{
-        e.preventDefault();
-        const next=update();if(!next)return;
-        state.payroll??={};state.payroll[month.key]??={};
-        state.payroll[month.key][p.id]=next;
-        try{save();}catch{state.payroll[month.key][p.id]=v;out.textContent='ذخیره نشد. فضای مرورگر را بررسی کنید.';return;}
-        row.v=next;formBox.close();paint();
-      };
-      update();formBox.showModal();
-    }
-    paint();box.showModal();
-  }
-
-  // Minimal ZIP container for a local, single-sheet Open XML export.
-  function payZip(files){
-    const enc=new TextEncoder(),parts=[],dir=[];
-    const bytes=(...values)=>new Uint8Array(values.flatMap(n=>[n&255,n>>>8&255]));
-    const u32=n=>[n&65535,n>>>16];
-    let offset=0,size=0;
-    for(const [name,xml] of Object.entries(files)){
-      const path=enc.encode(name),data=enc.encode(xml);
-      let crc=-1;
-      for(const b of data){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
-      const common=[20,0,0,0,33,...u32(~crc),...u32(data.length),...u32(data.length),path.length,0];
-      const header=bytes(0x4b50,0x0403,...common);
-      const entry=bytes(0x4b50,0x0201,20,...common,0,0,0,0,0,...u32(offset));
-      parts.push(header,path,data);dir.push(entry,path);
-      offset+=header.length+path.length+data.length;size+=entry.length+path.length;
-    }
-    const count=dir.length/2;
-    return new Blob([...parts,...dir,bytes(0x4b50,0x0605,0,0,count,count,...u32(size),...u32(offset),0)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-  }
-  function payrollWorkbook(month,rows){
-    const headers=['ردیف','نام و نام خانوادگی','کد ملی','سمت','نام پدر','محل صدور','جمع حضور (روز)','حقوق ماهیانه','کسر کار','اضافه‌کاری','تعطیل‌کاری','کسر کار ساعتی','اضافه کار ساعتی','وام','مساعده','مبلغ کسر کار','مبلغ تعطیل‌کاری','مبلغ اضافه کار','خالص حقوق','شماره شبا','ملاحظات','وضعیت','ساعت کارکرد','مرخصی','شب‌کاری','مبلغ شب‌کاری',...Object.values(payFixed),'حق مسئولیت',...Object.values(payExtra),'بیمه تکمیلی','علی‌الحساب','سایر کسورات','مجموع حقوق','مجموع کسورات','حقوق توافقی','نرخ تعطیل‌کاری','نرخ شب‌کاری'];
-    let total=0,count=0;
-    const values=rows.map(({p,time:t,v},i)=>{
-      const c=payCalc(t,v);
-      if(c.net!=null){total+=c.net;count++;}
-      return [i+1,p.name,v.national,p.position,v.father,v.place,t.days,c.monthly,payClock(t.late),payClock(t.over),payClock(t.holiday),v.lateRate,v.overRate,v.loan,v.advance,c.late,c.holiday,c.overtime,c.net,v.iban,v.note,c.status,payClock(t.work),payClock(t.leave),payClock(t.night),c.night,...Object.keys(payFixed).map(k=>v[k]),c.responsibility,...Object.keys(payExtra).map(k=>v[k]),v.insurance,v.paid,v.less,c.gross,c.deductions,v.agreed,v.holidayRate,v.nightRate];
-    });
-    const grid=[['','لیست حقوق کارگاه دارایی',month.label,'شرکت سمندیس','ریال','پیش‌نویس'],headers,...values];
-    const last=[];last[1]='جمع خالص محاسبه‌شده';last[18]=count?total:null;last[21]=count+' از '+rows.length+' نفر';grid.push(last,['','امضا کارشناس مالی','','','','امضا مدیر مالی','','','','','امضا مدیریت']);
-    const xml=grid.map((r,i)=>'<row r="'+(i+1)+'" ht="26" customHeight="1">'+r.map((v,j)=>{
-      if(v==null)return '';
-      const col=(j>=26?'A':'')+String.fromCharCode(65+j%26);
-      const style=i<2||i===grid.length-2?1:typeof v==='number'?2:0;
-      return '<c r="'+col+(i+1)+'" s="'+style+'" '+(typeof v==='number'?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,''))+'</t></is>')+'</c>';
-    }).join('')+'</row>').join('');
-    const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
-    const cols=headers.map((h,i)=>`<col min="${i+1}" max="${i+1}" width="${[1,19,20,21].includes(i)?34:i===0?8:21}" customWidth="1"/>`).join('');
-    return payZip({
-      '[Content_Types].xml':`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${['workbook','worksheets/sheet1','styles'].map((p,i)=>'<Override PartName="/xl/'+p+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+['sheet.main','worksheet','styles'][i]+'+xml"/>').join('')}</Types>`,
-      '_rels/.rels':`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-      'xl/workbook.xml':`<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="حقوق ${month.label}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-      'xl/_rels/workbook.xml.rels':`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
-      'xl/styles.xml':`<styleSheet xmlns="${ns}"><fonts count="2"><font><sz val="12"/><name val="B Nazanin"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="B Nazanin"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF245371"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3">${[0,1,2].map(i=>`<xf numFmtId="${i===2?3:0}" fontId="${i===1?1:0}" fillId="${i===1?2:0}" borderId="0" xfId="0" applyAlignment="1" applyNumberFormat="1" applyFont="1" applyFill="1"><alignment horizontal="center" vertical="center"/></xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
-      'xl/worksheets/sheet1.xml':`<worksheet xmlns="${ns}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane xSplit="2" ySplit="2" topLeftCell="C3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${xml}</sheetData><autoFilter ref="A2:AQ${rows.length+2}"/><pageSetup paperSize="8" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`
-    });
-  }
-  function exportPayroll(month,rows){
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(payrollWorkbook(month,rows));
-    a.download='حقوق کارگاه دارایی '+month.label+'.xlsx';
-    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  }
-
-
   const renderTimesheetMonthInner = (monthKey) => {
     const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
     if (!monthObj) return `<div class="dhr-month-list" id="ts-month-list">${renderTimesheetMonths()}</div>`;
@@ -1152,7 +970,6 @@
             ${latestFile ? `<span class="dhr-ts-file-chip" title="${esc(latestFile.name)}"><span>${esc(latestFile.name)}</span><button type="button" data-ts-del="${esc(latestFile.id)}" aria-label="حذف فایل">×</button></span>` : ''}
           </div>
           <div class="dhr-ts-mini-actions">
-            <button type="button" class="dhr-ts-mini-btn" data-pay-month="${monthObj.key}">تهیه لیست حقوق</button>
             <button type="button" class="dhr-ts-mini-btn" data-ts-action="note" data-month="${monthObj.key}">یادداشت</button>
             <button type="button" class="dhr-ts-mini-btn is-primary" data-ts-inner-upload>${latestFile ? 'جایگزینی اکسل' : '+ بارگذاری اکسل'}</button>
           </div>
@@ -1821,7 +1638,6 @@
     }
     root.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => { const page = button.dataset.page || 'dashboard'; if (page === 'dashboard') { document.querySelector('#dhr-modal[open]')?.close(); openWorkspacePanel(page); return; } openWorkspacePanel(page); }));
     root.querySelectorAll('[data-workspace]').forEach((button) => button.addEventListener('click', () => { const [group, section] = button.dataset.workspace.split(':'); workspace[group] = section; openWorkspacePanel(currentPage.value); }));
-    root.querySelectorAll('[data-pay-month]').forEach(btn=>btn.onclick=()=>showPayroll(getTimesheetMonths().find(m=>m.key===btn.dataset.payMonth)));
     root.querySelectorAll('[data-ts-open-month]').forEach((btn) => btn.addEventListener('click', () => {
       selectedTimesheetMonth.value = btn.dataset.tsOpenMonth;
       selectedTimesheetPerson.value = '';
