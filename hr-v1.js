@@ -3169,25 +3169,26 @@
       #hr-view .dhr-payroll-table tfoot td.is-net{background:#d8e7f4;color:#0e304c}
       #hr-view .dhr-payroll-print-only{display:none}
       #hr-view .dhr-payroll-signatures{display:none}
-      #dhr-modal .dhr-pf-dossier{display:grid;gap:14px}
-      #dhr-modal .dhr-pf-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border:1px solid #dbe5ee;border-radius:14px;background:linear-gradient(135deg,#f6fafe,#eef4f9)}
-      #dhr-modal .dhr-pf-hero-right{display:flex;align-items:center;gap:12px;min-width:0}
-      #dhr-modal .dhr-pf-avatar{display:grid;place-items:center;flex:0 0 auto;width:44px;height:44px;border-radius:14px;background:#1d496b;color:#fff;font-size:.95rem;font-weight:900}
-      #dhr-modal .dhr-pf-hero h4{margin:0;color:#173b55;font-size:.96rem}
-      #dhr-modal .dhr-pf-hero p{margin:4px 0 0;color:#5c7489;font-size:.74rem}
+      #dhr-modal.dhr-modal-unified:has(.dhr-pf-dossier){width:min(1140px,calc(100vw - 40px))!important;height:min(860px,calc(100vh - 28px))!important;max-height:calc(100vh - 28px)!important}
+      #dhr-modal .dhr-pf-dossier{display:grid;gap:10px}
+      #dhr-modal .dhr-pf-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid #dbe5ee;border-radius:12px;background:linear-gradient(135deg,#f6fafe,#eef4f9)}
+      #dhr-modal .dhr-pf-hero-right{display:flex;align-items:center;gap:10px;min-width:0}
+      #dhr-modal .dhr-pf-avatar{display:grid;place-items:center;flex:0 0 auto;width:38px;height:38px;border-radius:12px;background:#1d496b;color:#fff;font-size:.88rem;font-weight:900}
+      #dhr-modal .dhr-pf-hero h4{margin:0;color:#173b55;font-size:.92rem}
+      #dhr-modal .dhr-pf-hero p{margin:2px 0 0;color:#5c7489;font-size:.72rem}
       #dhr-modal .dhr-pf-hero-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-      #dhr-modal .dhr-pf-section{border:1px solid #e1eaf0;border-radius:14px;background:#fff;overflow:hidden}
-      #dhr-modal .dhr-pf-section>header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #e8eff3;background:#f8fafc}
-      #dhr-modal .dhr-pf-section>header span{display:grid;place-items:center;width:20px;height:20px;border-radius:7px;background:#1d496b;color:#fff;font-size:.68rem;font-weight:900}
-      #dhr-modal .dhr-pf-section>header h5{margin:0;color:#1d496b;font-size:.82rem;font-weight:800}
-      #dhr-modal .dhr-pf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:13px 14px}
-      #dhr-modal .dhr-pf-item{display:grid;gap:4px;padding:8px 10px;border:1px solid #e9f0f5;border-radius:10px;background:#fbfdfe}
+      #dhr-modal .dhr-pf-section{border:1px solid #e1eaf0;border-radius:12px;background:#fff;overflow:hidden}
+      #dhr-modal .dhr-pf-section>header{display:flex;align-items:center;gap:7px;padding:7px 12px;border-bottom:1px solid #e8eff3;background:#f8fafc}
+      #dhr-modal .dhr-pf-section>header span{display:grid;place-items:center;width:19px;height:19px;border-radius:6px;background:#1d496b;color:#fff;font-size:.66rem;font-weight:900}
+      #dhr-modal .dhr-pf-section>header h5{margin:0;color:#1d496b;font-size:.78rem;font-weight:800}
+      #dhr-modal .dhr-pf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:10px 12px}
+      #dhr-modal .dhr-pf-item{display:grid;gap:2px;padding:6px 8px;border:1px solid #e9f0f5;border-radius:8px;background:#fbfdfe}
       #dhr-modal .dhr-pf-item.is-full{grid-column:1/-1}
       #dhr-modal .dhr-pf-item.is-accent{border-color:#d8e7f4;background:#f3f8fc}
-      #dhr-modal .dhr-pf-item span{color:#71859a;font-size:.67rem;font-weight:700}
-      #dhr-modal .dhr-pf-item b{color:#173b55;font-size:.77rem;font-weight:800;line-height:1.5;word-break:break-word}
-      #dhr-modal .dhr-pf-actions{display:flex;gap:8px;justify-content:flex-start;padding-top:4px}
-      @media(max-width:720px){#dhr-modal .dhr-pf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dhr-modal .dhr-pf-hero{flex-direction:column;align-items:flex-start}}
+      #dhr-modal .dhr-pf-item span{color:#71859a;font-size:.64rem;font-weight:700}
+      #dhr-modal .dhr-pf-item b{color:#173b55;font-size:.74rem;font-weight:800;line-height:1.45;word-break:break-word}
+      #dhr-modal .dhr-pf-actions{display:flex;gap:8px;justify-content:flex-start;padding-top:2px}
+      @media(max-width:920px){#dhr-modal .dhr-pf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dhr-modal .dhr-pf-hero{flex-direction:column;align-items:flex-start}}
       @media(max-width:480px){#dhr-modal .dhr-pf-grid{grid-template-columns:1fr}}
       @page{size:A4 portrait;margin:6mm}
       @media print{
