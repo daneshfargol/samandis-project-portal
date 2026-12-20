@@ -1168,6 +1168,7 @@
           const prof = getPersonPayrollProfile(p);
           if (!existing._manualChild && existing.child !== prof.child) { existing.child = prof.child; changed = true; }
           if (!existing._manualMarriage && existing.marriage !== prof.marriage) { existing.marriage = prof.marriage; changed = true; }
+          if (existing.baseSalary !== prof.baseSalary) { existing.baseSalary = prof.baseSalary; changed = true; }
           if (p.name && existing.name !== p.name) { existing.name = p.name; changed = true; }
         }
       });
@@ -1573,7 +1574,7 @@
           <td>${numInput(idx, 'workHours', row.workHours, true)}</td>
           <td>${numInput(idx, 'hourlyRate', row.hourlyRate, false)}</td>
           <td>${numInput(idx, 'overtimeHours', row.overtimeHours, true)}</td>
-          <td>${numInput(idx, 'baseSalary', row.baseSalary, false)}</td>
+          <td class="dhr-pr-calc" title="قابل تغییر فقط از پروفایل (دسترسی ادمین)">${fmtMoneyFa(row.baseSalary)}</td>
           <td>${numInput(idx, 'responsibility', row.responsibility, false, 'is-highlight')}</td>
           <td class="dhr-pr-calc" data-payroll-calc="benefitsAndExtra">${fmtMoneyFa(calc.benefitsAndExtra)}</td>
           <td class="dhr-pr-calc is-ded-total" data-payroll-calc="totalDeductions">${fmtMoneyFa(calc.totalDeductions)}</td>
@@ -1817,7 +1818,7 @@
   const records = () => { const views = {contracts,training,organization}; return `${workspaceTabs('records',[['contracts','قرارداد و مدارک'],['training','آموزش و توسعه'],['organization','ساختار سازمانی']])}<div class="dhr-section-caption">پرونده‌های همکاری، سوابق تخصصی و ساختار تیم پروژه در یک بخش.</div>${views[workspace.records]()}`; };
   const organization = () => `<section class="dhr-panel dhr-card"><div class="dhr-toolbar"><b>ساختار سازمانی پروژه</b><button class="dhr-primary" data-action="add-unit">+ واحد جدید</button></div><div class="dhr-org">${state.units.map((unit) => { const members = state.personnel.filter((item) => item.unit === unit); return `<div class="dhr-org-unit"><b>${esc(unit)}</b><div>${members.map((member) => `<span>${esc(member.position)} · ${esc(member.name)}</span>`).join('') || '<span>بدون پرسنل</span>'}</div></div>`; }).join('')}</div></section>`;
   const pageContent = (page = currentPage.value) => { const pages = {dashboard,subcontractors,personnel,operations,records,attendance,work,leave,contracts,training,organization}; return pages[page]?.() || ''; };
-  const renderPage = () => { const target = document.querySelector('#hr-view .dhr'); if (!target) return; const content = pageContent(); const scopedPersonnel = currentPage.value === 'personnel' && personnelScopeName(); const activeMonthObj = currentPage.value === 'operations' && selectedTimesheetMonth.value ? getTimesheetMonths().find((m) => m.key === selectedTimesheetMonth.value) : null; const activePayroll = Boolean(activeMonthObj && selectedPayrollMonth.value); const activeTsPerson = activeMonthObj && !activePayroll && selectedTimesheetPerson.value ? getTimesheetPersonEntry(activeMonthObj.key, selectedTimesheetPerson.value) : null; const title = activePayroll ? `لیست حقوق · ${activeMonthObj.label}` : (activeTsPerson ? `تایم‌شیت ${activeTsPerson.name} · ${activeMonthObj.label}` : (activeMonthObj ? `تایم‌شیت · ${activeMonthObj.label}` : (scopedPersonnel ? `پرسنل · ${personnelScopeName()}` : tabName[currentPage.value]))); const trail = currentPage.value === 'dashboard' ? '' : (activePayroll ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><button type="button" data-action="back-timesheet-people">${esc(activeMonthObj.label)}</button><span>‹</span><strong>لیست حقوق</strong></div>` : (activeTsPerson ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><button type="button" data-action="back-timesheet-people">${esc(activeMonthObj.label)}</button><span>‹</span><strong>${esc(activeTsPerson.name)}</strong></div>` : (activeMonthObj ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><strong>${esc(activeMonthObj.label)}</strong></div>` : `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span>${scopedPersonnel ? `<span>${esc(personnelScopeName())}</span><span>‹</span>` : ''}<strong>${title}</strong></div>`))); const description = currentPage.value === 'dashboard' ? 'نسخه آزمایشی · اطلاعات فقط در مرورگر شما ذخیره می‌شود.' : (activePayroll ? `جدول فرموله‌دار و قابل ویرایش حقوق و مزایای پرسنل در ${activeMonthObj.label} (متصل به تایم‌شیت).` : (activeTsPerson ? `تایم‌شیت استخراج‌شده تمام روزهای ${activeTsPerson.name} در ${activeMonthObj.label}.` : (activeMonthObj ? `بارگذاری فایل اکسل کلی ${activeMonthObj.label} و مشاهده تایم‌شیت نفرات.` : (currentPage.value === 'operations' ? 'برای مشاهده جزئیات و بارگذاری فایل اکسل، ماه مورد نظر را انتخاب کنید.' : (scopedPersonnel ? 'فهرست پرسنل واحد انتخاب‌شده.' : `صفحه مستقل «${title}» در بخش منابع انسانی.`))))); const backBtn = (activeTsPerson || activePayroll) ? `<button type="button" class="dhr-back-btn" data-action="back-timesheet-people">→ بازگشت به نفرات ${esc(activeMonthObj.label)}</button>` : (activeMonthObj ? '<button type="button" class="dhr-back-btn" data-action="back-timesheet-months">→ بازگشت به ماه‌ها</button>' : (currentPage.value === 'dashboard' ? '' : '<button type="button" class="dhr-back-btn" data-action="back-dashboard">→ بازگشت به داشبورد</button>')); const minimalTimesheet = currentPage.value === "operations"; target.classList.toggle("dhr-timesheet-page", minimalTimesheet); target.innerHTML = minimalTimesheet ? `<div class="dhr-top dhr-ts-clean-head"><h2>${esc(title)}</h2><div class="dhr-actions">${backBtn}</div></div>${content}` : `<div class="dhr-top"><div>${trail}<h2>${title}</h2><p>${description}</p></div><div class="dhr-actions">${backBtn}<button class="dhr-quiet" data-action="reset-demo">بازنشانی داده‌های دمو</button></div></div>${content}`; bind(target); };
+  const renderPage = () => { const target = document.querySelector('#hr-view .dhr'); if (!target) return; const content = pageContent(); const scopedPersonnel = currentPage.value === 'personnel' && personnelScopeName(); const activeMonthObj = currentPage.value === 'operations' && selectedTimesheetMonth.value ? getTimesheetMonths().find((m) => m.key === selectedTimesheetMonth.value) : null; const activePayroll = Boolean(activeMonthObj && selectedPayrollMonth.value); const activeTsPerson = activeMonthObj && !activePayroll && selectedTimesheetPerson.value ? getTimesheetPersonEntry(activeMonthObj.key, selectedTimesheetPerson.value) : null; const title = activePayroll ? `لیست حقوق · ${activeMonthObj.label}` : (activeTsPerson ? `تایم‌شیت ${activeTsPerson.name} · ${activeMonthObj.label}` : (activeMonthObj ? `تایم‌شیت · ${activeMonthObj.label}` : (scopedPersonnel ? `پرسنل · ${personnelScopeName()}` : tabName[currentPage.value]))); const trail = currentPage.value === 'dashboard' ? '' : (activePayroll ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><button type="button" data-action="back-timesheet-people">${esc(activeMonthObj.label)}</button><span>‹</span><strong>لیست حقوق</strong></div>` : (activeTsPerson ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><button type="button" data-action="back-timesheet-people">${esc(activeMonthObj.label)}</button><span>‹</span><strong>${esc(activeTsPerson.name)}</strong></div>` : (activeMonthObj ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><strong>${esc(activeMonthObj.label)}</strong></div>` : `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span>${scopedPersonnel ? `<span>${esc(personnelScopeName())}</span><span>‹</span>` : ''}<strong>${title}</strong></div>`))); const description = currentPage.value === 'dashboard' ? 'نسخه آزمایشی · اطلاعات فقط در مرورگر شما ذخیره می‌شود.' : (activePayroll ? `جدول فرموله‌دار و قابل ویرایش حقوق و مزایای پرسنل در ${activeMonthObj.label} (متصل به تایم‌شیت).` : (activeTsPerson ? `تایم‌شیت استخراج‌شده تمام روزهای ${activeTsPerson.name} در ${activeMonthObj.label}.` : (activeMonthObj ? `بارگذاری فایل اکسل کلی ${activeMonthObj.label} و مشاهده تایم‌شیت نفرات.` : (currentPage.value === 'operations' ? 'برای مشاهده جزئیات و بارگذاری فایل اکسل، ماه مورد نظر را انتخاب کنید.' : (scopedPersonnel ? 'فهرست پرسنل واحد انتخاب‌شده.' : `صفحه مستقل «${title}» در بخش منابع انسانی.`))))); const backBtn = (activeTsPerson || activePayroll) ? `<button type="button" class="dhr-back-btn" data-action="back-timesheet-people">→ بازگشت به نفرات ${esc(activeMonthObj.label)}</button>` : (activeMonthObj ? '<button type="button" class="dhr-back-btn" data-action="back-timesheet-months">→ بازگشت به ماه‌ها</button>' : (currentPage.value === 'dashboard' ? '' : '<button type="button" class="dhr-back-btn" data-action="back-dashboard">→ بازگشت به داشبورد</button>')); const adminBtn = `<button type="button" class="${isHrAdmin() ? 'dhr-primary' : 'dhr-quiet'}" data-hr-admin-toggle>${isHrAdmin() ? '🔓 ادمین فعال (خروج)' : '🔒 ورود ادمین'}</button>`; const minimalTimesheet = currentPage.value === "operations"; target.classList.toggle("dhr-timesheet-page", minimalTimesheet); target.innerHTML = minimalTimesheet ? `<div class="dhr-top dhr-ts-clean-head"><h2>${esc(title)}</h2><div class="dhr-actions">${backBtn}</div></div>${content}` : `<div class="dhr-top"><div>${trail}<h2>${title}</h2><p>${description}</p></div><div class="dhr-actions">${backBtn}${adminBtn}<button class="dhr-quiet" data-action="reset-demo">بازنشانی داده‌های دمو</button></div></div>${content}`; bind(target); };
   const modalStack = [];
   let activeModalReopen = null;
   const pushModalBack = () => { if (activeModalReopen) modalStack.push(activeModalReopen); };
@@ -2428,11 +2429,33 @@
   const openHrEvent = (record, opts = {}) => modal(record ? 'ویرایش رویداد منابع انسانی' : 'افزودن رویداد منابع انسانی', `<div class="dhr-form">${field('title','عنوان رویداد',record?.title || '')}${selectField('type','نوع رویداد',Object.entries(eventTypes).map(([value,[label]]) => [value,label]),record?.type || 'meeting')}${field('date','تاریخ برگزاری',record?.date || TODAY,'date')}${field('time','ساعت برگزاری',record?.time || '','time')}${field('related','واحد یا افراد مرتبط',record?.related || '')}<div class="dhr-field full"><label>توضیحات</label><textarea name="note">${esc(record?.note || '')}</textarea></div></div>`, (values) => { if (!values.title || !values.date || !values.related) { toast('عنوان، تاریخ و واحد یا افراد مرتبط را کامل کنید.'); return false; } if (record) Object.assign(record, values); else state.hrEvents.push({id:uid(),...values}); save(); toast(record ? 'رویداد به‌روزرسانی شد.' : 'رویداد جدید ثبت شد.'); }, 'ذخیره', { ...opts, reopen: (o) => openHrEvent(record ? (state.hrEvents.find((item) => item.id === record.id) || record) : null, o) });
   const showHrEvent = (record, opts = {}) => { if (!record) return; modal(eventTypeLabel(record.type), `<div class="dhr-event-detail"><span class="dhr-event-type ${eventTypes[record.type]?.[1] || 'other'}">${eventTypeLabel(record.type)}</span><h4>${esc(record.title)}</h4><p><b>تاریخ:</b> ${eventDate(record.date, true)}${record.time ? ` · ساعت ${esc(record.time)}` : ''}</p><p><b>مرتبط با:</b> ${esc(record.related)}</p>${record.note ? `<p class="dhr-note">${esc(record.note)}</p>` : ''}<div class="dhr-event-detail-actions"><button type="button" class="dhr-quiet" data-event-edit="${record.id}">ویرایش</button><button type="button" class="dhr-danger" data-event-delete="${record.id}">حذف</button></div></div>`, () => true, 'بستن', { ...opts, reopen: (o) => showHrEvent(state.hrEvents.find((item) => item.id === record.id) || record, o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelector('[data-event-edit]')?.addEventListener('click', () => { pushModalBack(); openHrEvent(record, { keepStack: true }); }); dialog.querySelector('[data-event-delete]')?.addEventListener('click', () => { state.hrEvents = state.hrEvents.filter((item) => item.id !== record.id); save(); if (modalStack.length) goModalBack(); else dialog.close(); renderPage(); toast('رویداد حذف شد.'); }); };
   const openAllHrEvents = (opts = {}) => { const events = sortedEvents(); modal('تقویم کامل رویدادهای منابع انسانی', `<div class="dhr-calendar-full">${events.length ? events.map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div>`, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => openAllHrEvents(o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-event-id]').forEach((button) => button.addEventListener('click', () => { const event = state.hrEvents.find((item) => item.id === button.dataset.eventId); pushModalBack(); showHrEvent(event, { keepStack: true }); })); };
-  const field = (name, label, value = '', type = 'text', extra = '') => `<div class="dhr-field ${extra}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(value)}"></div>`;
-  const selectField = (name,label,options,selected='',extra='') => `<div class="dhr-field ${extra}"><label>${label}</label><select name="${name}">${options.map(([value,text]) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></div>`;
+  const HR_ADMIN_KEY = 'samandis.hr.admin';
+  const HR_ADMIN_PIN = '1405';
+  const isHrAdmin = () => sessionStorage.getItem(HR_ADMIN_KEY) === '1';
+  const openAdminLoginModal = (onSuccess = null, opts = {}) => {
+    modal('احراز هویت ادمین', `
+      <div class="dhr-note">برای تغییر حقوق پایه و پارامترهای حقوقی پرسنل، رمز ادمین را وارد کنید. <small style="color:#708398">(رمز پیش‌فرض دمو: ۱۴۰۵)</small></div>
+      <div class="dhr-form">
+        ${field('pin', 'رمز عبور ادمین', '', 'password', 'full')}
+      </div>
+    `, (values) => {
+      const entered = String(values.pin || '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
+      if (entered !== HR_ADMIN_PIN) {
+        toast('رمز ادمین نادرست است.');
+        return false;
+      }
+      sessionStorage.setItem(HR_ADMIN_KEY, '1');
+      toast('دسترسی ادمین فعال شد.');
+      if (onSuccess) setTimeout(onSuccess, 30);
+      else renderPage();
+    }, 'ورود ادمین', opts);
+  };
+  const field = (name, label, value = '', type = 'text', extra = '', disabled = false) => `<div class="dhr-field ${extra}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(value)}" ${disabled ? 'disabled' : ''}></div>`;
+  const selectField = (name,label,options,selected='',extra='',disabled=false) => `<div class="dhr-field ${extra}"><label>${label}</label><select name="${name}" ${disabled ? 'disabled' : ''}>${options.map(([value,text]) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></div>`;
   const openPerson = (record = null, defaultUnit = '', opts = {}) => {
     const prof = getPersonPayrollProfile(record || {});
-    modal(record ? 'ویرایش پرسنل و پرونده حقوقی' : 'پرسنل جدید', `<div class="dhr-form">
+    const admin = isHrAdmin();
+    const dlg = modal(record ? 'ویرایش پرسنل و پرونده حقوقی' : 'پرسنل جدید', `<div class="dhr-form">
       ${field('code','کد پرسنلی',record?.code || '')}
       ${field('name','نام و نام خانوادگی',record?.name || '')}
       ${field('phone','شماره تماس',record?.phone || '')}
@@ -2453,30 +2476,33 @@
       ${field('militaryStatus','وضعیت سربازی / نظام وظیفه',record?.militaryStatus || '')}
       ${field('education','آخرین مدرک تحصیلی',record?.education || '')}
       ${field('address','آدرس محل سکونت',record?.address || '','text','full')}
-      <div class="dhr-field full" style="margin-top:6px;padding-top:10px;border-top:1px solid #e5edf2">
-        <b style="color:#1d496b;font-size:.82rem">پارامترهای حقوق و مزایا (اتصال خودکار به لیست حقوق)</b>
+      <div class="dhr-field full" style="margin-top:6px;padding-top:10px;border-top:1px solid #e5edf2;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <b style="color:#1d496b;font-size:.82rem">${admin ? '🔓 پارامترهای حقوق و مزایا (دسترسی ادمین فعال)' : '🔒 پارامترهای حقوق و مزایا (فقط با دسترسی ادمین)'}</b>
+        ${admin ? '' : '<button type="button" class="dhr-ts-mini-btn is-payroll" data-unlock-admin>ورود ادمین برای ویرایش حقوق</button>'}
       </div>
-      ${field('baseSalary','حقوق پایه ماهیانه (ریال)',fmtMoneyEdit(prof.baseSalary))}
-      ${field('responsibility','حق مسئولیت (ریال)',fmtMoneyEdit(prof.responsibility))}
-      ${selectField('wageType','نوع دستمزد',[['hourly','دستمزد ساعتی'],['daily','دستمزد روزانه (تبدیل خودکار به ساعتی)']],prof.wageType)}
-      ${field('wageRate','مبلغ دستمزد ساعتی / روزانه (ریال)',fmtMoneyEdit(prof.wageRate))}
-      ${selectField('maritalStatus','وضعیت تأهل (حق تأهل خودکار)',[['single','مجرد (۰ ریال)'],['married','متأهل (۵,۰۰۰,۰۰۰ ریال)']],prof.maritalStatus)}
-      ${field('childrenCount','تعداد فرزند (هر فرزند ۱۶,۶۲۵,۵۵۰ ریال)',String(prof.childrenCount),'number')}
-      ${field('food','بن و خواربار (ریال)',fmtMoneyEdit(prof.food))}
-      ${field('housing','حق مسکن (ریال)',fmtMoneyEdit(prof.housing))}
-      ${field('bank','نام بانک',prof.bank)}
-      ${field('sheba','شماره شبا',prof.sheba)}
+      ${field('baseSalary','حقوق پایه ماهیانه (ریال)',fmtMoneyEdit(prof.baseSalary),'text','',!admin)}
+      ${field('responsibility','حق مسئولیت (ریال)',fmtMoneyEdit(prof.responsibility),'text','',!admin)}
+      ${selectField('wageType','نوع دستمزد',[['hourly','دستمزد ساعتی'],['daily','دستمزد روزانه (تبدیل خودکار به ساعتی)']],prof.wageType,'',!admin)}
+      ${field('wageRate','مبلغ دستمزد ساعتی / روزانه (ریال)',fmtMoneyEdit(prof.wageRate),'text','',!admin)}
+      ${selectField('maritalStatus','وضعیت تأهل (حق تأهل خودکار)',[['single','مجرد (۰ ریال)'],['married','متأهل (۵,۰۰۰,۰۰۰ ریال)']],prof.maritalStatus,'',!admin)}
+      ${field('childrenCount','تعداد فرزند (هر فرزند ۱۶,۶۲۵,۵۵۰ ریال)',String(prof.childrenCount),'number','',!admin)}
+      ${field('food','بن و خواربار (ریال)',fmtMoneyEdit(prof.food),'text','',!admin)}
+      ${field('housing','حق مسکن (ریال)',fmtMoneyEdit(prof.housing),'text','',!admin)}
+      ${field('bank','نام بانک',prof.bank,'text','',!admin)}
+      ${field('sheba','شماره شبا',prof.sheba,'text','',!admin)}
     </div>`, (values) => {
       if (state.personnel.some((item) => item.code === values.code && item.id !== record?.id)) { toast('کد پرسنلی تکراری است.'); return false; }
-      const cleanValues = {
-        ...values,
-        baseSalary: Math.round(parseNumInput(values.baseSalary)),
-        responsibility: Math.round(parseNumInput(values.responsibility)),
-        wageRate: Math.round(parseNumInput(values.wageRate)),
-        childrenCount: Math.max(0, Math.floor(parseNumInput(values.childrenCount))),
-        food: Math.round(parseNumInput(values.food)),
-        housing: Math.round(parseNumInput(values.housing))
-      };
+      const cleanValues = { ...values };
+      if (isHrAdmin()) {
+        cleanValues.baseSalary = Math.round(parseNumInput(values.baseSalary));
+        cleanValues.responsibility = Math.round(parseNumInput(values.responsibility));
+        cleanValues.wageRate = Math.round(parseNumInput(values.wageRate));
+        cleanValues.childrenCount = Math.max(0, Math.floor(parseNumInput(values.childrenCount)));
+        cleanValues.food = Math.round(parseNumInput(values.food));
+        cleanValues.housing = Math.round(parseNumInput(values.housing));
+      } else {
+        ['baseSalary','responsibility','wageType','wageRate','maritalStatus','childrenCount','food','housing','bank','sheba'].forEach((k) => delete cleanValues[k]);
+      }
       if (record) Object.assign(record, cleanValues);
       else {
         record = Object.assign({ id: uid(), active: true }, cleanValues);
@@ -2506,6 +2532,10 @@
       save();
       toast('اطلاعات پرونده و حقوق پایه ذخیره و به لیست حقوق متصل شد.');
     }, 'ذخیره', { ...opts, reopen: (o) => openPerson(record ? (person(record.id) || record) : null, defaultUnit, o) });
+    dlg?.querySelector('[data-unlock-admin]')?.addEventListener('click', () => {
+      pushModalBack();
+      openAdminLoginModal(() => openPerson(record ? (person(record.id) || record) : null, defaultUnit, { keepStack: true }), { keepStack: true });
+    });
   };
   const openAttendance = (record) => modal(record ? 'اصلاح تردد' : 'ثبت دستی تردد', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,`${item.name} · ${item.code}`]),record?.personId || '')}${field('date','تاریخ',record?.date || TODAY,'date')}${field('in','ساعت ورود',record?.in || '','time')}${field('out','ساعت خروج',record?.out || '','time')}<div class="dhr-field full"><label>دلیل اصلاح / توضیح</label><textarea name="reason">${esc(record?.reason || '')}</textarea></div></div>`, (values) => { const duplicate = state.attendance.find((item) => item.personId === values.personId && item.date === values.date && item.id !== record?.id); const before = record ? {...record} : null; const next = Object.assign(record || {id:uid(),source:'manual'}, values, {status: values.in && values.out ? (duplicate ? 'duplicate' : 'normal') : 'incomplete'}); if (!record) state.attendance.push(next); if (record && values.reason) state.corrections.push({id:uid(),attendanceId:record.id,before,after:{...next},reason:values.reason,date:new Date().toISOString()}); save(); toast(record ? 'اصلاح تردد ثبت شد.' : 'تردد ثبت شد.'); });
   const openLeave = () => modal('درخواست مرخصی یا مأموریت', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,item.name]))}${selectField('type','نوع درخواست',[['مرخصی','مرخصی'],['ماموریت','ماموریت']])}${field('start','از تاریخ',TODAY,'date')}${field('end','تا تاریخ',TODAY,'date')}<div class="dhr-field full"><label>دلیل</label><textarea name="reason"></textarea></div></div>`, (values) => { state.leaves.push({id:uid(),...values,status:'pending'}); save(); toast('درخواست ثبت شد.'); });
@@ -2565,7 +2595,7 @@
         </section>
 
         <section class="dhr-pf-section">
-          <header><span>۳</span><h5>پارامترهای حقوق و مزایا (متصل به لیست حقوق)</h5></header>
+          <header><span>۳</span><h5>پارامترهای حقوق و مزایا (متصل به لیست حقوق)</h5><span style="margin-right:auto;width:auto;padding:2px 8px;border-radius:99px;background:${isHrAdmin() ? '#e7f4ec' : '#fff2e8'};color:${isHrAdmin() ? '#1d6b43' : '#9a4f1b'};font-size:.66rem">${isHrAdmin() ? '🔓 دسترسی ادمین فعال' : '🔒 فقط ادمین'}</span></header>
           <div class="dhr-pf-grid">
             ${roField('حقوق پایه ماهیانه', `${fmtMoneyFa(prof.baseSalary)} ریال`)}
             ${roField(prof.wageType === 'daily' ? 'دستمزد روزانه' : 'دستمزد ساعتی', `${fmtMoneyFa(prof.wageRate)} ریال${prof.wageType === 'daily' ? ` (ساعتی ${fmtMoneyFa(prof.hourlyRate)})` : ''}`)}
@@ -2634,6 +2664,15 @@
     }
     root.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => { const page = button.dataset.page || 'dashboard'; if (page === 'dashboard') { document.querySelector('#dhr-modal[open]')?.close(); openWorkspacePanel(page); return; } openWorkspacePanel(page); }));
     root.querySelectorAll('[data-workspace]').forEach((button) => button.addEventListener('click', () => { const [group, section] = button.dataset.workspace.split(':'); workspace[group] = section; openWorkspacePanel(currentPage.value); }));
+    root.querySelectorAll('[data-hr-admin-toggle]').forEach((btn) => btn.addEventListener('click', () => {
+      if (isHrAdmin()) {
+        sessionStorage.removeItem(HR_ADMIN_KEY);
+        toast('از حالت ادمین خارج شدید.');
+        renderPage();
+      } else {
+        openAdminLoginModal();
+      }
+    }));
     root.querySelectorAll('[data-ts-open-month]').forEach((btn) => btn.addEventListener('click', () => {
       selectedTimesheetMonth.value = btn.dataset.tsOpenMonth;
       selectedTimesheetPerson.value = '';
@@ -3231,6 +3270,7 @@
       #dhr-modal .dhr-pf-item span{color:#71859a;font-size:.64rem;font-weight:700}
       #dhr-modal .dhr-pf-item b{color:#173b55;font-size:.74rem;font-weight:800;line-height:1.45;word-break:break-word}
       #dhr-modal .dhr-pf-actions{display:flex;gap:8px;justify-content:flex-start;padding-top:2px}
+      #dhr-modal .dhr-field input:disabled,#dhr-modal .dhr-field select:disabled{background:#f3f6f9;color:#6c8093;cursor:not-allowed;opacity:.85}
       @media(max-width:920px){#dhr-modal .dhr-pf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dhr-modal .dhr-pf-hero{flex-direction:column;align-items:flex-start}}
       @media(max-width:480px){#dhr-modal .dhr-pf-grid{grid-template-columns:1fr}}
       @page{size:A4 portrait;margin:6mm}
