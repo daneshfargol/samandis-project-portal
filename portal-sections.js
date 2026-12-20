@@ -993,6 +993,47 @@
     .dm-tile .dm-note{margin:6px 0 0;color:#486b7e;font-size:.74rem;line-height:1.6}
 
     /* Tile 1 (Top-Right): Exact HR Lavender Stacked Histogram (#e7ddf1) */
+    .dm-tile.dm-follow{background:#dcece9;cursor:default;container-type:inline-size}
+    .dm-follow:hover{transform:none}
+    .dm-follow::before{display:none}
+    .dm-follow .dm-tile-head{color:#37675f;margin-bottom:5px}
+    .dm-follow .dm-tile-head i{color:#246d62}
+    .dm-follow button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+    .dm-follow button:focus-visible{outline:2px solid #195c75;outline-offset:-2px}
+    .dm-follow-filters{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 12px}
+    .dm-follow-filters button{display:flex;align-items:center;gap:6px;font-size:.75rem;line-height:1.6;border-radius:10px;padding:5px 10px;background:#ffffff8a}
+    .dm-follow-filters button[aria-pressed=true]{background:#235773;color:white}
+    .dm-follow-filters b{font-size:.8rem}
+    .dm-follow-list{display:grid;align-content:start;gap:6px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#87aba8 transparent}
+    .dm-follow-list button{display:flex;align-items:center;gap:10px;text-align:right;padding:9px 12px;background:#ffffffc9;border-radius:12px;min-width:0}
+    .dm-follow-list button:hover{background:white}
+    .dm-follow-list button::after{content:'←';color:#36665e}
+    .dm-follow-copy{flex:1;min-width:0}
+    .dm-follow-copy b,.dm-follow-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.65}
+    .dm-follow-copy b{font-size:.81rem;color:#193f55}
+    .dm-follow-copy small{font-size:.71rem;color:#496374}
+    .dm-follow-status{font-size:.7rem;padding:4px 9px;border-radius:8px;color:#265d83;background:#e3effa;white-space:nowrap}
+    .dm-follow-status.pending{color:#903f26;background:#ffeadb}
+    .dm-follow-empty{text-align:center;color:#315d59;font-size:.85rem}
+    #dm-modal .dm-follow-detail{overflow-wrap:anywhere;color:#244b6c;line-height:1.9;margin-bottom:18px}
+    #dm-modal .dm-follow-detail p{margin:6px 0;font-size:.85rem}
+    @container (max-width:365px){
+      .dm-follow-filters button{font-size:.7rem;padding:5px 6px;gap:3px}
+      .dm-follow-list button{gap:6px;padding:8px}
+      .dm-follow-list button::after{display:none}
+      .dm-follow-status{padding:3px 6px}
+    }
+    @media(max-width:820px){
+      #technical-view .dm-root:has(.dm-bento){height:auto;overflow:visible;padding:14px!important}
+      #technical-view .dm-bento{height:auto;grid-auto-rows:auto}
+      #technical-view .dm-follow{height:390px;padding:16px}
+    }
+    @media(min-width:821px) and (max-height:800px){
+      .dm-tile.dm-follow{padding:12px 16px}
+      .dm-follow .dm-tile-head{display:none}
+      .dm-follow-filters{margin:6px 0}
+      .dm-follow-list button{padding-block:6px}
+    }
     .dm-tile-hist{background:#e7ddf1}
     .dm-tile-hist::before{background:rgba(105,65,137,.12)}
     .dm-tile-hist .dm-tile-head{color:#6c4d84}
@@ -1721,6 +1762,41 @@
     </article>
   `;
 
+  // Read from the same records as the four technical registers.
+  const followGroups = [
+    ['rfis', 'استعلام', r => [r.target, r.due && 'مهلت پاسخ ' + r.due]],
+    ['drawings', 'نقشه', r => [r.discipline, r.rev]],
+    ['statements', 'صورت‌وضعیت و متره', r => [r.period, r.amount]],
+    ['qc', 'کنترل کیفیت', r => [r.lab, r.result]]
+  ];
+  const followLabels = { all: 'همه', pending: 'نیازمند پیگیری', review: 'در حال بررسی' };
+  const followRows = data => followGroups.flatMap(([group, label, details]) =>
+    data[group].filter(r => r.status === 'pending' || r.status === 'review')
+      .map(record => ({ record, label, details: details(record).filter(Boolean).map(esc).join(' · ') }))
+  ).sort((a, b) => Number(b.record.status === 'pending') - Number(a.record.status === 'pending'));
+
+  const followTile = (rows, filter = 'all') => {
+    const buttons = Object.entries(followLabels).map(([key, label]) => {
+      const count = key === 'all' ? rows.length : rows.filter(x => x.record.status === key).length;
+      return `<button type="button" data-follow-filter="${key}" aria-pressed="${key === filter}">${label} <b>${fa.format(count)}</b></button>`;
+    }).join('');
+    const list = rows.map(({ record: r, label, details }, index) => {
+      if (filter !== 'all' && r.status !== filter) return '';
+      return `<button type="button" data-follow-row="${index}" title="${esc(r.title)}">
+        <span class="dm-follow-copy"><b>${esc(r.title)}</b>
+          <small>${label} · <bdi dir="ltr">${esc(r.code)}</bdi> · ${details}</small>
+        </span>
+        <span class="dm-follow-status ${r.status}">${r.status === 'pending' ? 'پیگیری' : 'در بررسی'}</span>
+      </button>`;
+    }).join('');
+    return `<article class="dm-tile dm-follow" aria-label="پیگیری‌های دفتر فنی">
+      <div class="dm-tile-head"><span>۰۱ · موارد باز</span><i aria-hidden="true">☷</i></div>
+      <h3>پیگیری‌های دفتر فنی</h3>
+      <div class="dm-follow-filters" role="group" aria-label="فیلتر وضعیت">${buttons}</div>
+      <div class="dm-follow-list">${list || '<p class="dm-follow-empty" role="status">مورد بازی در این فهرست نیست.</p>'}</div>
+    </article>`;
+  };
+
   const hrColors = ['#72568d', '#357eab', '#319582', '#cf9d3f'];
 
   /* --------------------------------------------------------------------------
@@ -1741,26 +1817,7 @@
       dashboard: () => {
         const d = store.technical;
         return `<div class="dm-bento">
-          ${buildStackedHistogram(
-            '۰۱ · گردش مدارک فنی',
-            'هیستوگرام مدارک مهندسی',
-            'سهم هر دیسیپلین در مدارک ارسالی و مصوب · داده نمایشی',
-            'tech-drawings',
-            [
-              { name: 'سازه', color: hrColors[0] },
-              { name: 'معماری', color: hrColors[1] },
-              { name: 'تأسیسات', color: hrColors[2] },
-              { name: 'ژئوتکنیک', color: hrColors[3] }
-            ],
-            [
-              { label: 'تیر', parts: [5, 7, 4, 8] },
-              { label: 'مرداد', parts: [6, 9, 5, 11] },
-              { label: 'شهریور', parts: [8, 10, 6, 12] },
-              { label: 'مهر', parts: [7, 12, 8, 14] },
-              { label: 'آبان', parts: [9, 13, 9, 16] },
-              { label: 'آذر', parts: [11, 14, 10, 18] }
-            ]
-          )}
+          ${followTile(followRows(d))}
           ${buildOrgTile(
             '۰۲ · ساختار فنی',
             'چارت واحد دفتر فنی',
@@ -2022,6 +2079,40 @@
     };
 
     const bindEvents = () => {
+      const follow = root.querySelector('.dm-follow');
+      if (follow) {
+        let filter = 'all';
+        const refresh = () => {
+          const next = document.createElement('template');
+          next.innerHTML = followTile(followRows(store.technical), filter);
+          follow.replaceChildren(...next.content.firstElementChild.childNodes);
+          follow.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+        };
+        follow.addEventListener('click', e => {
+          const btn = e.target.closest('button');
+          if (!btn) return;
+          if (btn.dataset.followFilter) {
+            filter = btn.dataset.followFilter;
+            refresh();
+            return;
+          }
+          const row = followRows(store.technical)[btn.dataset.followRow];
+          if (!row) return;
+          const { record, label, details } = row;
+          const statuses = { pending: followLabels.pending, review: followLabels.review, approved: 'تأیید شده' };
+          openModal(label + ' · ' + record.code, `
+            <div class="dm-follow-detail"><strong>${esc(record.title)}</strong><p>${details}</p></div>
+            <div class="dm-field"><label for="dm-follow-status">وضعیت</label>
+              <select id="dm-follow-status" name="status">${Object.entries(statuses).map(([key, text]) =>
+                `<option value="${key}" ${record.status === key ? 'selected' : ''}>${text}</option>`
+              ).join('')}</select>
+            </div>`, ({ status }) => {
+              record.status = status;
+              saveStore();
+              refresh();
+            }, 'ذخیره وضعیت', false);
+        });
+      }
       root.querySelectorAll('[data-dm-nav]').forEach((btn) => btn.addEventListener('click', () => {
         currentSub = btn.dataset.dmNav || 'dashboard';
         render();
@@ -2063,7 +2154,6 @@
       }));
       root.querySelectorAll('[data-dm-modal]').forEach((tile) => tile.addEventListener('click', () => {
         const m = tile.dataset.dmModal;
-        if (m === 'tech-drawings') openModal('فهرست مدارک مهندسی', `<table><thead><tr><th>کد</th><th>عنوان</th><th>دیسیپلین</th><th>وضعیت</th></tr></thead><tbody>${store.technical.drawings.map((d) => `<tr><td>${esc(d.code)}</td><td><b>${esc(d.title)}</b></td><td>${esc(d.discipline)}</td><td>${badgeHtml(d.status)}</td></tr>`).join('')}</tbody></table>`);
         if (m === 'tech-org') openModal('ساختار واحد دفتر فنی و کنترل کیفیت', `<table><thead><tr><th>حوزه</th><th>مسئولیت اصلی</th><th>وضعیت</th></tr></thead><tbody><tr><td><b>سرپرست دفتر فنی</b></td><td>احمدرضا محمدامری · کنترل فنی و تأیید نقشه‌ها</td><td>${badgeHtml('approved')}</td></tr><tr><td><b>کنترل مدارک</b></td><td>اشکان تقی‌زاده · گردش شاپ‌دراوینگ و RFI</td><td>${badgeHtml('approved')}</td></tr><tr><td><b>سازه و اجرا</b></td><td>محسن سپه‌وند · انطباق اجرایی کارگاه</td><td>${badgeHtml('approved')}</td></tr><tr><td><b>آزمایشگاه و QC</b></td><td>شرکت گرانطین · تست بتن، جوش و ژئوتکنیک</td><td>${badgeHtml('approved')}</td></tr></tbody></table>`);
         if (m === 'tech-events') openModal('تقویم تحویل و بازبینی فنی', `<table><thead><tr><th>تاریخ</th><th>رویداد</th><th>جزئیات</th></tr></thead><tbody>${store.technical.events.map((e) => `<tr><td><b>${esc(e.date)}</b></td><td><b>${esc(e.title)}</b></td><td>${esc(e.sub)}</td></tr>`).join('')}</tbody></table>`);
         if (m === 'admin-letters') openModal('فهرست مکاتبات دبیرخانه', `<table><thead><tr><th>شماره</th><th>موضوع</th><th>نوع</th><th>سازمان</th></tr></thead><tbody>${store.admin.letters.map((l) => `<tr><td>${esc(l.number)}</td><td><b>${esc(l.title)}</b></td><td>${esc(l.kind)}</td><td>${esc(l.party)}</td></tr>`).join('')}</tbody></table>`);
