@@ -682,6 +682,7 @@
     let totalHolidayMins = 0;
     let totalNightMins = 0;
     let totalLeaveMins = 0;
+    let issueCount = 0;
     const days = [];
     for (let d = 1; d <= totalDays; d++) {
       const dd = String(d).padStart(2, '0');
@@ -789,6 +790,46 @@
       if (/غیبت/.test(leaveStr) || /غیبت/.test(noteStr)) explicitAbsentDays++;
       if (/مأموریت|ماموریت/.test(leaveStr) || /مأموریت|ماموریت/.test(noteStr)) missionDaysCount++;
 
+      const issueReasons = [];
+      const issueFields = new Set();
+      if ((tInRaw && !tInHHMM) || (tOutRaw && !tOutHHMM)) {
+        issueReasons.push('فرمت ساعت ورود یا خروج نامعتبر است');
+        if (tInRaw && !tInHHMM) issueFields.add('in');
+        if (tOutRaw && !tOutHHMM) issueFields.add('out');
+      }
+      if ((tInHHMM && !tOutHHMM) || (!tInHHMM && tOutHHMM)) {
+        issueReasons.push('ثبت ناقص (فقط ورود یا فقط خروج ثبت شده)');
+        if (!tInHHMM) issueFields.add('in');
+        if (!tOutHHMM) issueFields.add('out');
+      }
+      if (tInHHMM && tOutHHMM) {
+        if (workMinsVal <= 0) {
+          issueReasons.push('ساعت کارکرد صفر یا منفی است');
+          issueFields.add('in'); issueFields.add('out');
+        } else if (workMinsVal < 60 || workMinsVal > 960) {
+          issueReasons.push('مدت کارکرد غیرطبیعی (کمتر از ۱ ساعت یا بیش از ۱۶ ساعت)');
+          issueFields.add('in'); issueFields.add('out');
+        }
+        if (!isHoliday && (mins(tInHHMM) < 300 || mins(tInHHMM) > 900) && !noteStr) {
+          issueReasons.push('ساعت ورود غیرمعمول در روز عادی');
+          issueFields.add('in');
+        }
+        if (!isHoliday && !isOvernight && mins(tOutHHMM) > 1380 && !noteStr) {
+          issueReasons.push('ساعت خروج غیرمعمول (بعد از ۲۳:۰۰)');
+          issueFields.add('out');
+        }
+      }
+      if (raw?.times?.length > 2 && ov.in === undefined && ov.out === undefined) {
+        issueReasons.push(`تردد چندگانه (${fa.format(raw.times.length)} بار انگشت‌زنی)`);
+        issueFields.add('in'); issueFields.add('out');
+      }
+      if (!isHoliday && !tInRaw && !tOutRaw && !workStr && hasMonthExcel && ov.leave === undefined && ov.note === undefined) {
+        issueReasons.push('تردد ثبت نشده — وضعیت مرخصی یا مأموریت نامشخص است');
+        issueFields.add('leave'); issueFields.add('note');
+      }
+      const hasIssue = issueReasons.length > 0;
+      if (hasIssue) issueCount++;
+
       days.push({
         dayNum: d,
         rowNo: fa.format(d),
@@ -797,6 +838,9 @@
         isFriday,
         isHoliday,
         dayType,
+        hasIssue,
+        issueReason: issueReasons.join(' · '),
+        issueFields: [...issueFields],
         inRaw: tInRaw,
         outRaw: tOutRaw,
         in: tInHHMM ? toFaDigits(tInHHMM) : (tInRaw ? toFaDigits(tInRaw) : ''),
@@ -820,6 +864,7 @@
       recordedDays,
       insuranceDays: Math.max(0, totalDays - explicitAbsentDays),
       hasEdits: Object.keys(personEdits).length > 0,
+      issueCount,
       totalWorkMins,
       totalLateMins,
       totalOverMins,
@@ -872,22 +917,24 @@
               </tr>
             </thead>
             <tbody>
-              ${sheet.days.map((d) => `
-                <tr data-edit-row="${d.dayNum}" class="${d.isHoliday ? 'is-holiday' : ''}">
-                  <td>${d.rowNo}</td>
+              ${sheet.days.map((d) => {
+                const iSet = new Set(d.issueFields || []);
+                return `
+                <tr data-edit-row="${d.dayNum}" class="${d.isHoliday ? 'is-holiday' : ''} ${d.hasIssue ? 'is-issue' : ''}" title="${esc(d.issueReason || '')}">
+                  <td>${d.rowNo}${d.hasIssue ? '<span class="dhr-ts-row-warn" title="' + esc(d.issueReason) + '">!</span>' : ''}</td>
                   <td>${esc(d.weekday)}</td>
                   <td>${d.dateStr}</td>
                   <td><button type="button" class="dhr-ts-day-pill ${d.isHoliday ? 'is-holiday' : ''}" data-ts-toggle-daytype="${d.dayNum}" title="کلیک برای تغییر عادی / تعطیل">${esc(d.dayType)}</button></td>
-                  <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.inRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="in"></td>
-                  <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.outRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="out"></td>
+                  <td><input class="dhr-ts-cell-input ${iSet.has('in') ? 'is-cell-issue' : ''}" dir="ltr" placeholder="—" value="${esc(d.inRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="in"></td>
+                  <td><input class="dhr-ts-cell-input ${iSet.has('out') ? 'is-cell-issue' : ''}" dir="ltr" placeholder="—" value="${esc(d.outRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="out"></td>
                   <td data-cell-work><b>${esc(d.work || '—')}</b></td>
                   <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.lateRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="late"></td>
                   <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.overRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="over"></td>
                   <td><input class="dhr-ts-cell-input" dir="ltr" placeholder="—" value="${esc(d.holidayNightRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="holidayNight"></td>
-                  <td><input class="dhr-ts-cell-input" list="ts-leave-opts" placeholder="—" value="${esc(d.leaveRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="leave"></td>
-                  <td><input class="dhr-ts-cell-input" placeholder="توضیح..." value="${esc(d.noteRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="note"></td>
+                  <td><input class="dhr-ts-cell-input ${iSet.has('leave') ? 'is-cell-issue' : ''}" list="ts-leave-opts" placeholder="—" value="${esc(d.leaveRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="leave"></td>
+                  <td><input class="dhr-ts-cell-input ${iSet.has('note') ? 'is-cell-issue' : ''}" placeholder="${d.hasIssue ? esc(d.issueReason) : 'توضیح...'}" value="${esc(d.noteRaw)}" data-ts-edit-day="${d.dayNum}" data-ts-field="note"></td>
                 </tr>
-              `).join('')}
+              `; }).join('')}
             </tbody>
           </table>
         </div>
@@ -904,6 +951,7 @@
             <b>${esc(p.name)}</b>
             <span>· ${esc(monthObj.label)}</span>
             <em>بیمه ${fa.format(sheet.insuranceDays)} روز${pData ? ` · مرخصی ${esc(sheet.totalLeaveFormatted || '۰۰:۰۰')}` : ''}</em>
+            ${sheet.issueCount > 0 ? `<button type="button" class="dhr-ts-issue-pill" data-ts-toggle-edit="edit" title="موارد دارای تردد ناقص، غیرطبیعی یا نیازمند بررسی">⚠ ${fa.format(sheet.issueCount)} مورد نیازمند بررسی</button>` : ''}
           </div>
           <div class="dhr-ts-mini-actions">
             ${isEdit && sheet.hasEdits ? `<button type="button" class="dhr-ts-mini-btn is-danger" data-ts-reset-edits="${esc(p.id)}">بازگردانی</button>` : ''}
@@ -1784,10 +1832,12 @@
     const peopleCards = allPeople.map((p) => {
       const initials = p.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('');
       const pData = byPerson[p.id];
+      const pSheet = buildPersonMonthlyA4Days(monthObj, pData, rec, p.id);
       const statusHtml = pData
         ? `<span class="dhr-badge">${fa.format(pData.rowsCount || pData.rows?.length || 0)} ردیف</span>`
         : `<span class="dhr-badge muted">بدون تردد</span>`;
-      return `<article class="dhr-person-card dhr-ts-person-card" data-ts-open-person="${esc(p.id)}"><div class="dhr-person-name"><span class="dhr-person-avatar">${esc(initials)}</span><span><b>${esc(p.name)}</b><small>${p.code ? `کد ${esc(p.code)} · ` : ''}${esc(p.unit || 'پرسنل')}</small></span></div><div class="dhr-person-meta">${statusHtml}</div><div class="dhr-person-doc-actions"><button type="button" class="dhr-ts-mini-btn" data-ts-open-person="${esc(p.id)}">برگه A4</button></div></article>`;
+      const warnHtml = pSheet.issueCount > 0 ? `<span class="dhr-ts-issue-pill">⚠ ${fa.format(pSheet.issueCount)} مورد نامشخص</span>` : '';
+      return `<article class="dhr-person-card dhr-ts-person-card ${pSheet.issueCount > 0 ? 'is-has-issue' : ''}" data-ts-open-person="${esc(p.id)}"><div class="dhr-person-name"><span class="dhr-person-avatar">${esc(initials)}</span><span><b>${esc(p.name)}</b><small>${p.code ? `کد ${esc(p.code)} · ` : ''}${esc(p.unit || 'پرسنل')}</small></span></div><div class="dhr-person-meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${statusHtml}${warnHtml}</div><div class="dhr-person-doc-actions"><button type="button" class="dhr-ts-mini-btn" data-ts-open-person="${esc(p.id)}">برگه A4</button></div></article>`;
     }).join('');
     return `
       <div class="dhr-timesheet-inner">
@@ -2903,13 +2953,20 @@
       edits[pId] = pEdits;
       state.monthlyTimesheets[mKey] = { ...cur, edits };
       save();
-      if (fieldName === 'dayType' || fieldName === 'in' || fieldName === 'out') {
+      if (fieldName === 'dayType' || fieldName === 'in' || fieldName === 'out' || fieldName === 'leave' || fieldName === 'note') {
         const monthObj = getTimesheetMonths().find((m) => m.key === mKey);
         const pData = cur.byPerson?.[pId] || null;
         const updated = monthObj ? buildPersonMonthlyA4Days(monthObj, pData, getMonthRecord(mKey), pId) : null;
         const dayInfo = updated?.days?.find((d) => d.dayNum === dNum);
         if (dayInfo && tr) {
           tr.classList.toggle('is-holiday', dayInfo.isHoliday);
+          tr.classList.toggle('is-issue', dayInfo.hasIssue);
+          tr.title = dayInfo.issueReason || '';
+          const iSet = new Set(dayInfo.issueFields || []);
+          ['in', 'out', 'leave', 'note'].forEach((f) => {
+            const inp = tr.querySelector(`[data-ts-field="${f}"]`);
+            if (inp) inp.classList.toggle('is-cell-issue', iSet.has(f));
+          });
           const pill = tr.querySelector('[data-ts-toggle-daytype]');
           if (pill) { pill.textContent = dayInfo.dayType; pill.classList.toggle('is-holiday', dayInfo.isHoliday); }
           const workCell = tr.querySelector('[data-cell-work]');
@@ -2918,6 +2975,11 @@
           if (lateIn && pEdits[dNum]?.late === undefined) lateIn.value = dayInfo.lateRaw;
           const overIn = tr.querySelector('[data-ts-field="over"]');
           if (overIn && pEdits[dNum]?.over === undefined) overIn.value = dayInfo.overRaw;
+          const issuePill = root.querySelector('.dhr-ts-mini-bar .dhr-ts-issue-pill');
+          if (issuePill && updated) {
+            issuePill.textContent = updated.issueCount > 0 ? `⚠ ${fa.format(updated.issueCount)} مورد نیازمند بررسی` : '✓ بدون مورد نامشخص';
+            issuePill.classList.toggle('is-clear', updated.issueCount === 0);
+          }
           const hnIn = tr.querySelector('[data-ts-field="holidayNight"]');
           if (hnIn && pEdits[dNum]?.holidayNight === undefined) hnIn.value = dayInfo.holidayNightRaw;
           const leaveIn = tr.querySelector('[data-ts-field="leave"]');
@@ -3213,6 +3275,12 @@
       #hr-view .dhr-ts-edit-table thead th{position:sticky;top:0;z-index:2;background:#f4f8fb;font-size:.7rem;white-space:nowrap;padding:8px 5px}
       #hr-view .dhr-ts-edit-table td{padding:5px 4px;font-size:.72rem;text-align:center;vertical-align:middle}
       #hr-view .dhr-ts-edit-table tr.is-holiday{background:#fff6f6}
+      #hr-view .dhr-ts-edit-table tr.is-issue{background:#fff1f1;box-shadow:inset 3px 0 0 #d32f2f,inset -3px 0 0 #d32f2f}
+      #hr-view .dhr-ts-cell-input.is-cell-issue{border:2px solid #d32f2f!important;background:#fff8f8;color:#9b1c1c;font-weight:700}
+      #hr-view .dhr-ts-row-warn{display:inline-grid;place-items:center;width:15px;height:15px;margin-right:3px;border-radius:50%;background:#d32f2f;color:#fff;font-size:.65rem;font-weight:900;vertical-align:middle}
+      #hr-view .dhr-ts-issue-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border:1px solid #efb3b3;border-radius:99px;background:#fff0f0;color:#b71c1c;font:inherit;font-size:.7rem;font-weight:800;cursor:pointer}
+      #hr-view .dhr-ts-issue-pill.is-clear{border-color:#b7dfc8;background:#eef8f2;color:#1d6b43}
+      #hr-view .dhr-ts-person-card.is-has-issue{border-color:#f0b6b6;background:#fffafa}
       #hr-view .dhr-ts-day-pill{width:54px;padding:4px 6px;border:1px solid #d5e2ec;border-radius:7px;background:#f4f8fb;color:#274c6b;font:inherit;font-size:.7rem;font-weight:700;cursor:pointer}
       #hr-view .dhr-ts-day-pill.is-holiday{border-color:#eab8b8;background:#ffefef;color:#c62828}
       #hr-view .dhr-ts-cell-input{width:100%;min-width:0;box-sizing:border-box;border:1px solid #dfe8ef;border-radius:7px;padding:4px 6px;background:#fff;color:#1b3854;font:inherit;font-size:.71rem;text-align:center}
