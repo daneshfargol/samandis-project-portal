@@ -1038,7 +1038,7 @@
       'loan', 'advance', 'otherDed', 'suppIns', 'prepaid', 'totalDeductions', 'netPay'
     ];
     const totals = Object.fromEntries(keys.map((k) => [k, 0]));
-    rows.forEach((row) => {
+    rows.filter((r) => !r.hidden).forEach((row) => {
       const calc = computePayrollRow(row);
       const merged = { ...row, missionHours: parseNumInput(row.missionHours ?? (parseNumInput(row.missionDays) * 8)), ...calc };
       keys.forEach((k) => { totals[k] += parseNumInput(merged[k]); });
@@ -1109,7 +1109,7 @@
       sheba: prof.sheba
     };
     if (existing) {
-      return { ...existing, name: p.name || existing.name, ...attendance, ...profileFields };
+      return { ...existing, name: p.name || existing.name, hidden: Boolean(existing.hidden), ...attendance, ...profileFields };
     }
     return {
       personId: p.id,
@@ -1149,7 +1149,8 @@
     save();
     return next;
   };
-  const exportPayrollXlsx = (monthObj, rows) => {
+  const exportPayrollXlsx = (monthObj, rawRows) => {
+    const rows = (rawRows || []).filter((r) => !r.hidden);
     const xmlEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const colName = (idx) => {
       let n = idx + 1;
@@ -1459,8 +1460,14 @@
   const renderTimesheetPayrollInner = (monthKey) => {
     const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
     if (!monthObj) return renderTimesheetMonthInner(monthKey);
-    const rows = ensureMonthPayroll(monthKey, false);
-    const totals = computePayrollTotals(rows);
+    const allRows = ensureMonthPayroll(monthKey, false);
+    const visibleEntries = allRows.map((row, idx) => ({ row, idx })).filter((item) => !item.row.hidden);
+    const hiddenEntries = allRows.map((row, idx) => ({ row, idx })).filter((item) => item.row.hidden);
+    const rec = getMonthRecord(monthKey);
+    const allPeople = [...state.personnel, ...(rec.extraPeople || [])];
+    const missingPeople = allPeople.filter((p) => !allRows.some((r) => r.personId === p.id));
+    const restoreCount = hiddenEntries.length + missingPeople.length;
+    const totals = computePayrollTotals(allRows);
     const monthTitleOnly = PERSIAN_MONTHS[monthObj.month - 1] || '';
     const yearFaOnly = toFaDigits(monthObj.year);
     const samandisLogoSrc = document.querySelector('.samandis-logo')?.getAttribute('src') || '';
@@ -1522,12 +1529,12 @@
       </tr>
     `);
 
-    const screenRows = rows.map((row, idx) => {
+    const screenRows = visibleEntries.map(({ row, idx }, dispIdx) => {
       const calc = computePayrollRow(row);
       const mHrs = row.missionHours ?? (parseNumInput(row.missionDays) * 8);
       if (subTab === 'summary') {
         return `<tr data-pr-tr="${idx}">
-          <td>${fa.format(idx + 1)}<button type="button" class="dhr-pr-del-row" data-payroll-del="${idx}" title="حذف">×</button></td>
+          <td>${fa.format(dispIdx + 1)}<button type="button" class="dhr-pr-del-row" data-payroll-del="${idx}" title="مخفی‌سازی ردیف (قابل بازگردانی)">×</button></td>
           <td>${textInput(idx, 'name', row.name, 'نام')}</td>
           <td>${numInput(idx, 'workHours', row.workHours, true)}</td>
           <td>${numInput(idx, 'hourlyRate', row.hourlyRate, false)}</td>
@@ -1541,7 +1548,7 @@
       }
       if (subTab === 'earnings') {
         return `<tr data-pr-tr="${idx}">
-          <td>${fa.format(idx + 1)}</td>
+          <td>${fa.format(dispIdx + 1)}</td>
           <td class="dhr-pr-name-ro">${esc(row.name)}</td>
           <td>${numInput(idx, 'food', row.food, false)}</td>
           <td>${numInput(idx, 'housing', row.housing, false)}</td>
@@ -1556,7 +1563,7 @@
         </tr>`;
       }
       return `<tr data-pr-tr="${idx}">
-        <td>${fa.format(idx + 1)}</td>
+        <td>${fa.format(dispIdx + 1)}</td>
         <td class="dhr-pr-name-ro">${esc(row.name)}</td>
         <td>${numInput(idx, 'lateHours', row.lateHours, true)}</td>
         <td>${numInput(idx, 'leaveHours', row.leaveHours, true)}</td>
@@ -1610,11 +1617,11 @@
       </tr>
     `);
 
-    const printFullRows = rows.map((row, idx) => {
+    const printFullRows = visibleEntries.map(({ row }, dispIdx) => {
       const calc = computePayrollRow(row);
       const mHrs = row.missionHours ?? (parseNumInput(row.missionDays) * 8);
       return `<tr>
-        <td>${fa.format(idx + 1)}</td>
+        <td>${fa.format(dispIdx + 1)}</td>
         <td>${esc(row.name)}</td>
         <td>${toFaDigits(fmtHoursEdit(row.workHours))}</td>
         <td>${fmtMoneyFa(row.hourlyRate)}</td>
@@ -1647,9 +1654,10 @@
           <div class="dhr-ts-mini-right">
             <button type="button" class="dhr-ts-mini-btn" data-action="back-timesheet-people">→ بازگشت</button>
             <b>لیست حقوق ${esc(monthObj.label)}</b>
-            <em>${fa.format(rows.length)} نفر · خالص: <strong data-payroll-summary-net>${fmtMoneyFa(totals.netPay)}</strong> ریال</em>
+            <em>${fa.format(visibleEntries.length)} نفر · خالص: <strong data-payroll-summary-net>${fmtMoneyFa(totals.netPay)}</strong> ریال</em>
           </div>
           <div class="dhr-ts-mini-actions">
+            ${restoreCount > 0 ? `<button type="button" class="dhr-ts-mini-btn is-payroll" data-payroll-unhide-menu>بازگردانی ردیف (${fa.format(restoreCount)})</button>` : ''}
             <button type="button" class="dhr-ts-mini-btn" data-payroll-add>+ ردیف جدید</button>
             <button type="button" class="dhr-ts-mini-btn" data-payroll-sync>همگام‌سازی از تایم‌شیت و پرونده</button>
             <button type="button" class="dhr-ts-mini-btn" data-payroll-export-xlsx>خروجی اکسل (.xlsx)</button>
@@ -2523,12 +2531,72 @@
       const idx = Number(btn.dataset.payrollDel);
       const rows = ensureMonthPayroll(selectedPayrollMonth.value, false);
       if (idx >= 0 && idx < rows.length) {
-        rows.splice(idx, 1);
+        rows[idx].hidden = true;
         state.monthlyPayrolls[selectedPayrollMonth.value] = rows;
         save();
+        toast(`ردیف «${rows[idx].name}» مخفی شد و از «بازگردانی ردیف» قابل نمایش مجدد است.`);
         renderPage();
       }
     }));
+    const openPayrollUnhideModal = () => {
+      if (!selectedPayrollMonth.value) return;
+      const mKey = selectedPayrollMonth.value;
+      const monthObj = getTimesheetMonths().find((m) => m.key === mKey);
+      const rows = ensureMonthPayroll(mKey, false);
+      const hiddenList = rows.map((r, i) => ({ r, i })).filter((x) => x.r.hidden);
+      const rec = getMonthRecord(mKey);
+      const allPeople = [...state.personnel, ...(rec.extraPeople || [])];
+      const missingPeople = allPeople.filter((p) => !rows.some((r) => r.personId === p.id));
+      const hiddenHtml = hiddenList.map(({ r, i }) => `
+        <tr>
+          <td><b>${esc(r.name)}</b><br><small style="color:#708398">ردیف مخفی‌شده در این ماه (با حفظ اطلاعات قبلی)</small></td>
+          <td style="text-align:left"><button type="button" class="dhr-ts-mini-btn is-primary" data-payroll-restore-idx="${i}">نمایش مجدد (Unhide)</button></td>
+        </tr>
+      `).join('');
+      const missingHtml = missingPeople.map((p) => `
+        <tr>
+          <td><b>${esc(p.name)}</b><br><small style="color:#708398">${esc(p.unit || 'پرسنل')} · از لیست پرسنل</small></td>
+          <td style="text-align:left"><button type="button" class="dhr-ts-mini-btn" data-payroll-add-person="${esc(p.id)}">+ افزودن از پرونده</button></td>
+        </tr>
+      `).join('');
+      modal('بازگردانی ردیف‌های مخفی به لیست حقوق', `
+        <div class="dhr-note">ردیف‌هایی که در این ماه مخفی کرده‌اید بدون حذف شدن اطلاعات پرونده، از اینجا دوباره قابل نمایش هستند.</div>
+        ${(hiddenList.length || missingPeople.length) ? `<table class="dhr-table"><tbody>${hiddenHtml}${missingHtml}</tbody></table>` : '<div class="dhr-empty">همه پرسنل در لیست حقوق این ماه نمایش داده می‌شوند.</div>'}
+        ${hiddenList.length > 1 ? '<div style="margin-top:12px;display:flex;justify-content:flex-end"><button type="button" class="dhr-quiet" data-payroll-restore-all>بازگردانی همه ردیف‌های مخفی</button></div>' : ''}
+      `, () => true, 'بستن', { hideCancel: true });
+      const dlg = document.querySelector('#dhr-modal');
+      dlg?.querySelectorAll('[data-payroll-restore-idx]').forEach((b) => b.addEventListener('click', () => {
+        const idx = Number(b.dataset.payrollRestoreIdx);
+        if (rows[idx]) {
+          rows[idx].hidden = false;
+          state.monthlyPayrolls[mKey] = rows;
+          save();
+          toast(`ردیف «${rows[idx].name}» به لیست حقوق بازگردانده شد.`);
+          renderPage();
+          openPayrollUnhideModal();
+        }
+      }));
+      dlg?.querySelectorAll('[data-payroll-add-person]').forEach((b) => b.addEventListener('click', () => {
+        const p = allPeople.find((item) => item.id === b.dataset.payrollAddPerson);
+        if (p && monthObj) {
+          rows.push(buildPayrollRowFromPerson(monthObj, rec, p, null));
+          state.monthlyPayrolls[mKey] = rows;
+          save();
+          toast(`«${p.name}» از پرونده به لیست حقوق اضافه شد.`);
+          renderPage();
+          openPayrollUnhideModal();
+        }
+      }));
+      dlg?.querySelector('[data-payroll-restore-all]')?.addEventListener('click', () => {
+        rows.forEach((r) => { r.hidden = false; });
+        state.monthlyPayrolls[mKey] = rows;
+        save();
+        toast('همه ردیف‌های مخفی بازگردانده شدند.');
+        dlg.close();
+        renderPage();
+      });
+    };
+    root.querySelectorAll('[data-payroll-unhide-menu]').forEach((btn) => btn.addEventListener('click', openPayrollUnhideModal));
     root.querySelectorAll('[data-payroll-export-xlsx]').forEach((btn) => btn.addEventListener('click', () => {
       if (!selectedPayrollMonth.value) return;
       const monthObj = getTimesheetMonths().find((m) => m.key === selectedPayrollMonth.value);
