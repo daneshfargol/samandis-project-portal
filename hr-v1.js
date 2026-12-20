@@ -1156,7 +1156,24 @@
       save();
       return created;
     }
-    if (!syncAttendance) return saved;
+    if (!syncAttendance) {
+      let changed = false;
+      const byId = new Map(saved.map((r) => [r.personId, r]));
+      allPeople.forEach((p) => {
+        const existing = byId.get(p.id);
+        if (!existing) {
+          saved.push(buildPayrollRowFromPerson(monthObj, rec, p, null));
+          changed = true;
+        } else {
+          const prof = getPersonPayrollProfile(p);
+          if (!existing._manualChild && existing.child !== prof.child) { existing.child = prof.child; changed = true; }
+          if (!existing._manualMarriage && existing.marriage !== prof.marriage) { existing.marriage = prof.marriage; changed = true; }
+          if (p.name && existing.name !== p.name) { existing.name = p.name; changed = true; }
+        }
+      });
+      if (changed) { state.monthlyPayrolls[monthKey] = saved; save(); }
+      return saved;
+    }
     const byId = new Map(saved.map((r) => [r.personId, r]));
     const next = allPeople.map((p) => buildPayrollRowFromPerson(monthObj, rec, p, byId.get(p.id) || null));
     saved.forEach((r) => {
@@ -2461,9 +2478,33 @@
         housing: Math.round(parseNumInput(values.housing))
       };
       if (record) Object.assign(record, cleanValues);
-      else state.personnel.push(Object.assign({ id: uid(), active: true }, cleanValues));
+      else {
+        record = Object.assign({ id: uid(), active: true }, cleanValues);
+        state.personnel.push(record);
+      }
+      const updatedProf = getPersonPayrollProfile(record);
+      Object.keys(state.monthlyPayrolls || {}).forEach((mKey) => {
+        const mRows = state.monthlyPayrolls[mKey];
+        if (!Array.isArray(mRows)) return;
+        mRows.forEach((r) => {
+          if (r.personId === record.id) {
+            r.name = record.name;
+            r.baseSalary = updatedProf.baseSalary;
+            r.hourlyRate = updatedProf.hourlyRate;
+            r.responsibility = updatedProf.responsibility;
+            r.marriage = updatedProf.marriage;
+            r.child = updatedProf.child;
+            r.food = updatedProf.food;
+            r.housing = updatedProf.housing;
+            r.bank = updatedProf.bank;
+            r.sheba = updatedProf.sheba;
+            delete r._manualChild;
+            delete r._manualMarriage;
+          }
+        });
+      });
       save();
-      toast('اطلاعات پرونده و حقوق پایه ذخیره شد.');
+      toast('اطلاعات پرونده و حقوق پایه ذخیره و به لیست حقوق متصل شد.');
     }, 'ذخیره', { ...opts, reopen: (o) => openPerson(record ? (person(record.id) || record) : null, defaultUnit, o) });
   };
   const openAttendance = (record) => modal(record ? 'اصلاح تردد' : 'ثبت دستی تردد', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,`${item.name} · ${item.code}`]),record?.personId || '')}${field('date','تاریخ',record?.date || TODAY,'date')}${field('in','ساعت ورود',record?.in || '','time')}${field('out','ساعت خروج',record?.out || '','time')}<div class="dhr-field full"><label>دلیل اصلاح / توضیح</label><textarea name="reason">${esc(record?.reason || '')}</textarea></div></div>`, (values) => { const duplicate = state.attendance.find((item) => item.personId === values.personId && item.date === values.date && item.id !== record?.id); const before = record ? {...record} : null; const next = Object.assign(record || {id:uid(),source:'manual'}, values, {status: values.in && values.out ? (duplicate ? 'duplicate' : 'normal') : 'incomplete'}); if (!record) state.attendance.push(next); if (record && values.reason) state.corrections.push({id:uid(),attendanceId:record.id,before,after:{...next},reason:values.reason,date:new Date().toISOString()}); save(); toast(record ? 'اصلاح تردد ثبت شد.' : 'تردد ثبت شد.'); });
@@ -2769,6 +2810,8 @@
         } else {
           const parsed = kind === 'hours' ? round2(parseNumInput(input.value)) : Math.round(parseNumInput(input.value));
           row[field] = parsed;
+          if (field === 'child') row._manualChild = true;
+          if (field === 'marriage') row._manualMarriage = true;
           if (formatInput) input.value = kind === 'hours' ? fmtHoursEdit(parsed) : fmtMoneyEdit(parsed);
         }
         const mirror = input.parentElement?.querySelector('.dhr-pr-print');
