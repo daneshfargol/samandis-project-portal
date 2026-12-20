@@ -336,6 +336,7 @@
   const selectedTimesheetPerson = { value: '' };
   const selectedTimesheetFileId = { value: '' };
   const selectedPayrollMonth = { value: '' };
+  const payrollSubTab = { value: 'summary' };
   const timesheetEditMode = { value: false };
   const workspace = { operations: 'attendance', records: 'contracts' };
 
@@ -985,14 +986,15 @@
     const v = round2(n);
     return Number.isInteger(v) ? String(v) : String(v);
   };
+  const STANDARD_MONTHLY_HOURS = 220;
   const computePayrollRow = (row) => {
     const baseSalary = parseNumInput(row.baseSalary);
     const hourlyRate = parseNumInput(row.hourlyRate);
-    const workDays = parseNumInput(row.workDays);
+    const workHours = parseNumInput(row.workHours);
     const overtimeHours = parseNumInput(row.overtimeHours);
     const holidayHours = parseNumInput(row.holidayHours);
     const nightHours = parseNumInput(row.nightHours);
-    const missionDays = parseNumInput(row.missionDays);
+    const missionHours = parseNumInput(row.missionHours ?? (parseNumInput(row.missionDays) * 8));
     const lateHours = parseNumInput(row.lateHours);
     const food = parseNumInput(row.food);
     const housing = parseNumInput(row.housing);
@@ -1008,33 +1010,34 @@
     const suppIns = parseNumInput(row.suppIns);
     const prepaid = parseNumInput(row.prepaid);
 
-    const missionPay = Math.round((baseSalary / 30) * missionDays);
+    const baseEarned = Math.round((baseSalary / STANDARD_MONTHLY_HOURS) * workHours);
+    const missionPay = Math.round((baseSalary / STANDARD_MONTHLY_HOURS) * missionHours);
     const overtimePay = Math.round(hourlyRate * 1.4 * overtimeHours);
     const holidayPay = Math.round(hourlyRate * 1.96 * holidayHours);
     const nightPay = Math.round(hourlyRate * 1.96 * nightHours);
-    const grossPay = Math.round(
-      (baseSalary / 30) * workDays +
-      food + housing + marriage + child + responsibility +
+    const benefitsAndExtra = Math.round(
+      food + housing + marriage + child +
       missionPay + overtimePay + holidayPay + nightPay +
       bonus + prevAdj + yearEndRem
     );
+    const grossPay = Math.round(baseEarned + responsibility + benefitsAndExtra);
     const lateDed = Math.round(hourlyRate * lateHours);
     const totalDeductions = Math.round(lateDed + loan + advance + otherDed + suppIns + prepaid);
     const netPay = Math.round(grossPay - totalDeductions);
-    return { missionPay, overtimePay, holidayPay, nightPay, grossPay, lateDed, totalDeductions, netPay };
+    return { baseEarned, missionPay, overtimePay, holidayPay, nightPay, benefitsAndExtra, grossPay, lateDed, totalDeductions, netPay };
   };
   const computePayrollTotals = (rows) => {
     const keys = [
-      'workHours', 'hourlyRate', 'workDays', 'overtimeHours', 'holidayHours', 'nightHours',
-      'missionDays', 'lateHours', 'leaveHours', 'baseSalary', 'food', 'housing',
+      'workHours', 'hourlyRate', 'overtimeHours', 'holidayHours', 'nightHours',
+      'missionHours', 'lateHours', 'leaveHours', 'baseSalary', 'baseEarned', 'food', 'housing',
       'marriage', 'child', 'responsibility', 'missionPay', 'overtimePay', 'holidayPay',
-      'nightPay', 'bonus', 'prevAdj', 'yearEndRem', 'grossPay', 'lateDed',
+      'nightPay', 'bonus', 'prevAdj', 'yearEndRem', 'benefitsAndExtra', 'grossPay', 'lateDed',
       'loan', 'advance', 'otherDed', 'suppIns', 'prepaid', 'totalDeductions', 'netPay'
     ];
     const totals = Object.fromEntries(keys.map((k) => [k, 0]));
     rows.forEach((row) => {
       const calc = computePayrollRow(row);
-      const merged = { ...row, ...calc };
+      const merged = { ...row, missionHours: parseNumInput(row.missionHours ?? (parseNumInput(row.missionDays) * 8)), ...calc };
       keys.forEach((k) => { totals[k] += parseNumInput(merged[k]); });
     });
     return totals;
@@ -1053,11 +1056,10 @@
     };
     const attendance = {
       workHours: round2((sheet.totalWorkMins || 0) / 60),
-      workDays: sheet.recordedDays > 0 ? sheet.insuranceDays : 0,
       overtimeHours: round2((sheet.totalOverMins || 0) / 60),
       holidayHours: round2((sheet.totalHolidayMins || 0) / 60),
       nightHours: round2((sheet.totalNightMins || 0) / 60),
-      missionDays: sheet.missionDaysCount || 0,
+      missionHours: (sheet.missionDaysCount || 0) * 8,
       lateHours: round2((sheet.totalLateMins || 0) / 60),
       leaveHours: round2((sheet.totalLeaveMins || 0) / 60)
     };
@@ -1122,120 +1124,209 @@
       }
       return s;
     };
-    const headers = [
-      'ردیف', 'نام و نام خانوادگی', 'ساعت کارکرد', 'نرخ حقوق', 'روز کارکرد',
-      'ساعت اضافه‌کاری', 'ساعت تعطیل‌کاری', 'ساعت شب‌کاری', 'روز مأموریت', 'ساعت تأخیر', 'ساعت مرخصی',
-      'حقوق پایه ۱۴۰۵', 'بن و خواربار', 'حق مسکن', 'حق تأهل', 'حق اولاد', 'حق مسئولیت',
-      'حق مأموریت', 'مبلغ اضافه‌کاری', 'مبلغ تعطیل‌کاری', 'مبلغ شب‌کاری',
-      'پاداش', 'تعدیل ماه قبل', 'تتمه', 'مجموع حقوق دریافتی',
-      'کسر تأخیر/غیبت', 'وام دریافتی', 'مساعده', 'سایر کسورات', 'بیمه تکمیلی', 'علی‌الحساب',
-      'مجموع کسورات', 'مانده / خالص پرداختی', 'بانک / شبا / توضیحات'
-    ];
-    const sheetRows = [];
+    const monthTitleOnly = PERSIAN_MONTHS[monthObj.month - 1] || '';
+    const yearFaOnly = toFaDigits(monthObj.year);
+    const jToday = (() => {
+      try {
+        const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+        const g = (t) => parts.find((p) => p.type === t)?.value || '';
+        return `${g('year')}/${g('month')}/${g('day')}`;
+      } catch { return `${yearFaOnly}/${String(monthObj.month).padStart(2, '0')}/01`; }
+    })();
+
     const strCell = (ref, val, styleIdx = 1) => `<c r="${ref}" t="inlineStr" s="${styleIdx}"><is><t>${xmlEsc(val)}</t></is></c>`;
     const numCell = (ref, val, styleIdx = 2) => `<c r="${ref}" s="${styleIdx}"><v>${Number(val) || 0}</v></c>`;
     const fmlCell = (ref, formula, cached, styleIdx = 2) => `<c r="${ref}" s="${styleIdx}"><f>${xmlEsc(formula)}</f><v>${Number(cached) || 0}</v></c>`;
 
-    sheetRows.push(`<row r="1">${strCell('A1', `لیست حقوق و دستمزد ${monthObj.label} - شرکت سمندیس / پروژه دارایی`, 3)}</row>`);
-    sheetRows.push(`<row r="2">${headers.map((h, i) => strCell(`${colName(i)}2`, h, 3)).join('')}</row>`);
+    const sheetRows = [];
+    // Row 1: Title A1:AN1 + AO1 + AP1
+    const r1 = [strCell('A1', `لیست حقوق کارکنان کارگاه دارایی / ${monthTitleOnly} ماه ${yearFaOnly}`, 3)];
+    for (let i = 1; i <= 39; i++) r1.push(strCell(`${colName(i)}1`, '', 3));
+    r1.push(strCell('AO1', 'شماره شبا', 4), strCell('AP1', 'بانک', 4));
+    sheetRows.push(`<row r="1" ht="28" customHeight="1">${r1.join('')}</row>`);
 
-    const firstDataRow = 3;
+    // Row 2: Company A2:B2 + Date AL2, AM2:AN2
+    const r2 = [strCell('A2', 'شرکت سمندیس', 4), strCell('B2', '', 4)];
+    for (let i = 2; i <= 36; i++) r2.push(strCell(`${colName(i)}2`, '', 0));
+    r2.push(strCell('AL2', 'تاریخ:', 4), strCell('AM2', jToday, 4), strCell('AN2', '', 4));
+    sheetRows.push(`<row r="2" ht="22" customHeight="1">${r2.join('')}</row>`);
+
+    // Row 3: Group headers
+    const r3 = [];
+    for (let i = 0; i <= 39; i++) {
+      const c = colName(i);
+      if (i === 0) r3.push(strCell(`${c}3`, 'ردیف', 4));
+      else if (i === 1) r3.push(strCell(`${c}3`, 'نام و نام خانوادگی', 4));
+      else if (i === 2) r3.push(strCell(`${c}3`, 'اطلاعات پایه', 5));
+      else if (i >= 3 && i <= 10) r3.push(strCell(`${c}3`, '', 5));
+      else if (i === 11) r3.push(strCell(`${c}3`, 'حقوق', 6));
+      else if (i >= 12 && i <= 29) r3.push(strCell(`${c}3`, '', 6));
+      else if (i === 30) r3.push(strCell(`${c}3`, 'کسورات', 7));
+      else if (i >= 31 && i <= 37) r3.push(strCell(`${c}3`, '', 7));
+      else if (i === 38) r3.push(strCell(`${c}3`, 'مانده', 8));
+      else if (i === 39) r3.push(strCell(`${c}3`, 'توضیحات سال ۱۴۰۵', 4));
+    }
+    sheetRows.push(`<row r="3" ht="24" customHeight="1">${r3.join('')}</row>`);
+
+    // Row 4: Sub headers (exact Aban 1405 column layout)
+    const subHeaders = [
+      '', '',
+      'ساعت کارکرد', 'نرخ حقوق', 'معادل روز (ساعت÷۷/۳۳)', 'ساعت اضافه کاری', 'ساعت تعطیل کاری', 'ساعت شب کاری', 'ساعت ماموریت', 'ساعت تاخیر / تعجیل', 'ساعت مرخصی',
+      'حقوق پایه 1401', 'حقوق پایه سال 1401+ 21%', 'سایر سطوح دستمزدی', 'پایه سنواتی', 'حق کارانه سال 1402', 'حقوق پایه سال 1405',
+      'بن و خواربار', 'حق مسکن', 'حق تاهل', 'حق اولاد', 'حق مسئولیت', 'حق ماموریت', 'اضافه کاری', 'تعطیل کاری', 'شب کاری', 'پاداش', 'کسر یا اضافه ماه قبل', 'تتمه اسفند', 'مجموع حقوق دریافتی',
+      'تاخیر در ورود/غیبت', 'وام دریافتی', 'مساعده', 'سایر کسورات', 'علی الحساب', 'بیمه تکمیلی', 'پرداختی علی الحساب', 'مجموع کسورات',
+      '', ''
+    ];
+    const r4 = subHeaders.map((h, i) => {
+      const st = i <= 1 ? 4 : (i <= 10 ? 5 : (i <= 29 ? 6 : (i <= 37 ? 7 : (i === 38 ? 8 : 4))));
+      return strCell(`${colName(i)}4`, h, st);
+    });
+    sheetRows.push(`<row r="4" ht="30" customHeight="1">${r4.join('')}</row>`);
+
+    const firstDataRow = 5;
     rows.forEach((row, idx) => {
       const r = firstDataRow + idx;
       const calc = computePayrollRow(row);
-      const bankNote = [row.bank, row.sheba, row.note].filter(Boolean).join(' · ');
+      const wHrs = parseNumInput(row.workHours);
+      const mHrs = parseNumInput(row.missionHours ?? (parseNumInput(row.missionDays) * 8));
+      const eqDays = round2(wHrs / 7.33);
       const cells = [
         numCell(`A${r}`, idx + 1, 1),
         strCell(`B${r}`, row.name || '', 1),
-        numCell(`C${r}`, parseNumInput(row.workHours), 4),
+        numCell(`C${r}`, wHrs, 9),
         numCell(`D${r}`, parseNumInput(row.hourlyRate), 2),
-        numCell(`E${r}`, parseNumInput(row.workDays), 4),
-        numCell(`F${r}`, parseNumInput(row.overtimeHours), 4),
-        numCell(`G${r}`, parseNumInput(row.holidayHours), 4),
-        numCell(`H${r}`, parseNumInput(row.nightHours), 4),
-        numCell(`I${r}`, parseNumInput(row.missionDays), 4),
-        numCell(`J${r}`, parseNumInput(row.lateHours), 4),
-        numCell(`K${r}`, parseNumInput(row.leaveHours), 4),
-        numCell(`L${r}`, parseNumInput(row.baseSalary), 2),
-        numCell(`M${r}`, parseNumInput(row.food), 2),
-        numCell(`N${r}`, parseNumInput(row.housing), 2),
-        numCell(`O${r}`, parseNumInput(row.marriage), 2),
-        numCell(`P${r}`, parseNumInput(row.child), 2),
-        numCell(`Q${r}`, parseNumInput(row.responsibility), 2),
-        fmlCell(`R${r}`, `ROUND((L${r}/30)*I${r},0)`, calc.missionPay, 2),
-        fmlCell(`S${r}`, `ROUND(D${r}*1.4*F${r},0)`, calc.overtimePay, 2),
-        fmlCell(`T${r}`, `ROUND(D${r}*1.96*G${r},0)`, calc.holidayPay, 2),
-        fmlCell(`U${r}`, `ROUND(D${r}*1.96*H${r},0)`, calc.nightPay, 2),
-        numCell(`V${r}`, parseNumInput(row.bonus), 2),
-        numCell(`W${r}`, parseNumInput(row.prevAdj), 2),
-        numCell(`X${r}`, parseNumInput(row.yearEndRem), 2),
-        fmlCell(`Y${r}`, `ROUND((L${r}/30)*E${r}+M${r}+N${r}+O${r}+P${r}+Q${r}+R${r}+S${r}+T${r}+U${r}+V${r}+W${r}+X${r},0)`, calc.grossPay, 3),
-        fmlCell(`Z${r}`, `ROUND(D${r}*J${r},0)`, calc.lateDed, 2),
-        numCell(`AA${r}`, parseNumInput(row.loan), 2),
-        numCell(`AB${r}`, parseNumInput(row.advance), 2),
-        numCell(`AC${r}`, parseNumInput(row.otherDed), 2),
-        numCell(`AD${r}`, parseNumInput(row.suppIns), 2),
-        numCell(`AE${r}`, parseNumInput(row.prepaid), 2),
-        fmlCell(`AF${r}`, `Z${r}+AA${r}+AB${r}+AC${r}+AD${r}+AE${r}`, calc.totalDeductions, 3),
-        fmlCell(`AG${r}`, `Y${r}-AF${r}`, calc.netPay, 3),
-        strCell(`AH${r}`, bankNote, 1)
+        fmlCell(`E${r}`, `ROUND(C${r}/7.33,2)`, eqDays, 9),
+        numCell(`F${r}`, parseNumInput(row.overtimeHours), 9),
+        numCell(`G${r}`, parseNumInput(row.holidayHours), 9),
+        numCell(`H${r}`, parseNumInput(row.nightHours), 9),
+        numCell(`I${r}`, mHrs, 9),
+        numCell(`J${r}`, parseNumInput(row.lateHours), 9),
+        numCell(`K${r}`, parseNumInput(row.leaveHours), 9),
+        numCell(`L${r}`, 0, 2),
+        numCell(`M${r}`, 0, 2),
+        numCell(`N${r}`, 0, 2),
+        numCell(`O${r}`, 0, 2),
+        numCell(`P${r}`, 0, 2),
+        numCell(`Q${r}`, parseNumInput(row.baseSalary), 2),
+        numCell(`R${r}`, parseNumInput(row.food), 2),
+        numCell(`S${r}`, parseNumInput(row.housing), 2),
+        numCell(`T${r}`, parseNumInput(row.marriage), 2),
+        numCell(`U${r}`, parseNumInput(row.child), 2),
+        numCell(`V${r}`, parseNumInput(row.responsibility), 2),
+        fmlCell(`W${r}`, `ROUND((Q${r}/220)*I${r},0)`, calc.missionPay, 2),
+        fmlCell(`X${r}`, `ROUND(D${r}*1.4*F${r},0)`, calc.overtimePay, 2),
+        fmlCell(`Y${r}`, `ROUND(D${r}*1.96*G${r},0)`, calc.holidayPay, 2),
+        fmlCell(`Z${r}`, `ROUND(D${r}*1.96*H${r},0)`, calc.nightPay, 2),
+        numCell(`AA${r}`, parseNumInput(row.bonus), 2),
+        numCell(`AB${r}`, parseNumInput(row.prevAdj), 2),
+        numCell(`AC${r}`, parseNumInput(row.yearEndRem), 2),
+        fmlCell(`AD${r}`, `ROUND((Q${r}/220)*C${r}+R${r}+S${r}+T${r}+U${r}+V${r}+W${r}+X${r}+Y${r}+Z${r}+AA${r}+AB${r}+AC${r},0)`, calc.grossPay, 6),
+        fmlCell(`AE${r}`, `ROUND(D${r}*J${r},0)`, calc.lateDed, 2),
+        numCell(`AF${r}`, parseNumInput(row.loan), 2),
+        numCell(`AG${r}`, parseNumInput(row.advance), 2),
+        numCell(`AH${r}`, parseNumInput(row.otherDed), 2),
+        numCell(`AI${r}`, 0, 2),
+        numCell(`AJ${r}`, parseNumInput(row.suppIns), 2),
+        numCell(`AK${r}`, parseNumInput(row.prepaid), 2),
+        fmlCell(`AL${r}`, `AE${r}+AF${r}+AG${r}+AH${r}+AJ${r}+AK${r}`, calc.totalDeductions, 7),
+        fmlCell(`AM${r}`, `AD${r}-AL${r}`, calc.netPay, 8),
+        strCell(`AN${r}`, row.note || '', 1),
+        strCell(`AO${r}`, row.sheba || '', 1),
+        strCell(`AP${r}`, row.bank || '', 1)
       ];
-      sheetRows.push(`<row r="${r}">${cells.join('')}</row>`);
+      sheetRows.push(`<row r="${r}" ht="22" customHeight="1">${cells.join('')}</row>`);
     });
 
     const lastDataRow = firstDataRow + Math.max(0, rows.length - 1);
     const totalRowIdx = firstDataRow + rows.length;
     const totals = computePayrollTotals(rows);
-    const sumFields = [
-      null, null, 'workHours', 'hourlyRate', 'workDays', 'overtimeHours', 'holidayHours', 'nightHours',
-      'missionDays', 'lateHours', 'leaveHours', 'baseSalary', 'food', 'housing', 'marriage', 'child',
-      'responsibility', 'missionPay', 'overtimePay', 'holidayPay', 'nightPay', 'bonus', 'prevAdj',
-      'yearEndRem', 'grossPay', 'lateDed', 'loan', 'advance', 'otherDed', 'suppIns', 'prepaid',
-      'totalDeductions', 'netPay', null
+    const colFieldMap = {
+      2: ['workHours', true], 3: ['hourlyRate', false], 5: ['overtimeHours', true], 6: ['holidayHours', true],
+      7: ['nightHours', true], 8: ['missionHours', true], 9: ['lateHours', true], 10: ['leaveHours', true],
+      16: ['baseSalary', false], 17: ['food', false], 18: ['housing', false], 19: ['marriage', false],
+      20: ['child', false], 21: ['responsibility', false], 22: ['missionPay', false], 23: ['overtimePay', false],
+      24: ['holidayPay', false], 25: ['nightPay', false], 26: ['bonus', false], 27: ['prevAdj', false],
+      28: ['yearEndRem', false], 29: ['grossPay', false], 30: ['lateDed', false], 31: ['loan', false],
+      32: ['advance', false], 33: ['otherDed', false], 35: ['suppIns', false], 36: ['prepaid', false],
+      37: ['totalDeductions', false], 38: ['netPay', false]
+    };
+    const totalCells = [];
+    for (let i = 0; i <= 39; i++) {
+      const c = colName(i);
+      if (i === 0) totalCells.push(strCell(`${c}${totalRowIdx}`, 'جمع کل', 4));
+      else if (i === 1) totalCells.push(strCell(`${c}${totalRowIdx}`, '', 4));
+      else if (colFieldMap[i]) {
+        const [fk, isDec] = colFieldMap[i];
+        const fml = rows.length ? `SUM(${c}${firstDataRow}:${c}${lastDataRow})` : '0';
+        const st = i === 29 ? 6 : (i === 37 ? 7 : (i === 38 ? 8 : (isDec ? 9 : 4)));
+        totalCells.push(fmlCell(`${c}${totalRowIdx}`, fml, totals[fk], st));
+      } else {
+        totalCells.push(strCell(`${c}${totalRowIdx}`, '', 4));
+      }
+    }
+    sheetRows.push(`<row r="${totalRowIdx}" ht="24" customHeight="1">${totalCells.join('')}</row>`);
+
+    const merges = [
+      'A1:AN1', 'A2:B2', 'AM2:AN2', 'A3:A4', 'B3:B4',
+      'C3:K3', 'L3:AD3', 'AE3:AL3', 'AM3:AM4', 'AN3:AN4'
     ];
-    const totalCells = sumFields.map((fk, idx) => {
-      const c = colName(idx);
-      if (idx === 0) return strCell(`${c}${totalRowIdx}`, 'جمع کل', 3);
-      if (!fk) return strCell(`${c}${totalRowIdx}`, '', 3);
-      const isDec = idx >= 2 && idx <= 10 && idx !== 3;
-      const formula = rows.length ? `SUM(${c}${firstDataRow}:${c}${lastDataRow})` : '0';
-      return fmlCell(`${c}${totalRowIdx}`, formula, totals[fk], isDec ? 4 : 3);
-    });
-    sheetRows.push(`<row r="${totalRowIdx}">${totalCells.join('')}</row>`);
+    const colWidths = [
+      '<col min="1" max="1" width="6" customWidth="1"/>',
+      '<col min="2" max="2" width="22" customWidth="1"/>',
+      '<col min="3" max="11" width="12" customWidth="1"/>',
+      '<col min="12" max="16" width="14" customWidth="1"/>',
+      '<col min="17" max="39" width="16" customWidth="1"/>',
+      '<col min="40" max="42" width="24" customWidth="1"/>'
+    ].join('');
 
     const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews>
+  <sheetFormatPr defaultRowHeight="20"/>
+  <cols>${colWidths}</cols>
   <sheetData>${sheetRows.join('')}</sheetData>
+  <mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>
+  <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 </worksheet>`;
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>
-  <fonts count="2">
-    <font><sz val="10"/><name val="Tahoma"/></font>
-    <font><b/><sz val="10"/><name val="Tahoma"/></font>
+  <fonts count="3">
+    <font><sz val="11"/><name val="B Nazanin"/></font>
+    <font><b/><sz val="11"/><name val="B Nazanin"/></font>
+    <font><b/><sz val="13"/><color rgb="FFFFFFFF"/><name val="B Nazanin"/></font>
   </fonts>
-  <fills count="3">
+  <fills count="8">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1D496B"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFE9F1F6"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFD9E8F5"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2F0D9"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill>
   </fills>
   <borders count="2">
     <border><left/><right/><top/><bottom/><diagonal/></border>
-    <border><left style="thin"><color rgb="FFCBD8E2"/></left><right style="thin"><color rgb="FFCBD8E2"/></right><top style="thin"><color rgb="FFCBD8E2"/></top><bottom style="thin"><color rgb="FFCBD8E2"/></bottom><diagonal/></border>
+    <border><left style="thin"><color rgb="FF8FA6B8"/></left><right style="thin"><color rgb="FF8FA6B8"/></right><top style="thin"><color rgb="FF8FA6B8"/></top><bottom style="thin"><color rgb="FF8FA6B8"/></bottom><diagonal/></border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="5">
+  <cellXfs count="10">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
-    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
-    <xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
     const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="لیست حقوق" sheetId="1" r:id="rId1"/></sheets>
+  <sheets><sheet name="${xmlEsc(`${monthTitleOnly} ${monthObj.year}`)}" sheetId="1" r:id="rId1"/></sheets>
 </workbook>`;
     const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -1326,7 +1417,7 @@
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    toast('فایل اکسل فرموله‌دار با موفقیت دانلود شد.');
+    toast('فایل اکسل دقیقاً با فرمت کارگاه دانلود شد.');
   };
   const renderTimesheetPayrollInner = (monthKey) => {
     const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
@@ -1336,54 +1427,181 @@
     const monthTitleOnly = PERSIAN_MONTHS[monthObj.month - 1] || '';
     const yearFaOnly = toFaDigits(monthObj.year);
     const samandisLogoSrc = document.querySelector('.samandis-logo')?.getAttribute('src') || '';
+    const subTab = payrollSubTab.value || 'summary';
 
     const numInput = (idx, field, val, isHours = false, extraClass = '') => {
       const displayVal = isHours ? fmtHoursEdit(val) : fmtMoneyEdit(val);
-      const printText = isHours ? toFaDigits(fmtHoursEdit(val)) : fmtMoneyFa(val);
-      return `<div class="dhr-pr-cell ${extraClass}"><input type="text" inputmode="decimal" dir="ltr" class="dhr-pr-input" data-payroll-row="${idx}" data-payroll-field="${field}" data-payroll-kind="${isHours ? 'hours' : 'money'}" value="${esc(displayVal)}"><span class="dhr-pr-print">${esc(printText)}</span></div>`;
+      return `<div class="dhr-pr-cell ${extraClass}"><input type="text" inputmode="decimal" dir="ltr" class="dhr-pr-input" data-payroll-row="${idx}" data-payroll-field="${field}" data-payroll-kind="${isHours ? 'hours' : 'money'}" value="${esc(displayVal)}"></div>`;
     };
-    const textInput = (idx, field, val, placeholder = '—') => `<div class="dhr-pr-cell"><input type="text" class="dhr-pr-input is-text" placeholder="${esc(placeholder)}" data-payroll-row="${idx}" data-payroll-field="${field}" data-payroll-kind="text" value="${esc(val || '')}"><span class="dhr-pr-print">${esc(val || '—')}</span></div>`;
+    const textInput = (idx, field, val, placeholder = '—') => `<div class="dhr-pr-cell"><input type="text" class="dhr-pr-input is-text" placeholder="${esc(placeholder)}" data-payroll-row="${idx}" data-payroll-field="${field}" data-payroll-kind="text" value="${esc(val || '')}"></div>`;
 
-    const bodyRows = rows.map((row, idx) => {
+    const tabDefs = [
+      ['summary', 'خلاصه و محاسبه ساعتی'],
+      ['earnings', 'جزئیات حقوق و مزایا'],
+      ['deductions', 'کسورات و حساب بانکی']
+    ];
+
+    const screenHead = subTab === 'summary' ? `
+      <tr>
+        <th style="width:42px">ردیف</th>
+        <th style="width:140px">نام و نام خانوادگی</th>
+        <th>کارکرد (س)</th>
+        <th>نرخ ساعتی</th>
+        <th>اضافه‌کار (س)</th>
+        <th>حقوق پایه</th>
+        <th>حق مسئولیت</th>
+        <th>مزایا و اضافه‌کار</th>
+        <th>کسورات</th>
+        <th>خالص پرداختی</th>
+      </tr>
+    ` : (subTab === 'earnings' ? `
+      <tr>
+        <th style="width:42px">ردیف</th>
+        <th style="width:136px">نام و نام خانوادگی</th>
+        <th>بن و خواربار</th>
+        <th>حق مسکن</th>
+        <th>حق تأهل</th>
+        <th>حق اولاد</th>
+        <th>مأموریت (س)</th>
+        <th>تعطیل‌کار (س)</th>
+        <th>شب‌کار (س)</th>
+        <th>پاداش</th>
+        <th>تعدیل / تتمه</th>
+        <th>مجموع حقوق</th>
+      </tr>
+    ` : `
+      <tr>
+        <th style="width:42px">ردیف</th>
+        <th style="width:136px">نام و نام خانوادگی</th>
+        <th>تأخیر (س)</th>
+        <th>مرخصی (س)</th>
+        <th>کسر تأخیر</th>
+        <th>وام</th>
+        <th>مساعده</th>
+        <th>بیمه تکمیلی</th>
+        <th>سایر / علی‌الحساب</th>
+        <th>شماره شبا</th>
+        <th>توضیحات</th>
+      </tr>
+    `);
+
+    const screenRows = rows.map((row, idx) => {
       const calc = computePayrollRow(row);
-      return `
-        <tr data-pr-tr="${idx}">
-          <td class="dhr-pr-sticky-idx">${fa.format(idx + 1)}<button type="button" class="dhr-pr-del-row dhr-no-print" data-payroll-del="${idx}" title="حذف ردیف">×</button></td>
-          <td class="dhr-pr-sticky-name">${textInput(idx, 'name', row.name, 'نام و نام خانوادگی')}</td>
+      const mHrs = row.missionHours ?? (parseNumInput(row.missionDays) * 8);
+      if (subTab === 'summary') {
+        return `<tr data-pr-tr="${idx}">
+          <td>${fa.format(idx + 1)}<button type="button" class="dhr-pr-del-row" data-payroll-del="${idx}" title="حذف">×</button></td>
+          <td>${textInput(idx, 'name', row.name, 'نام')}</td>
           <td>${numInput(idx, 'workHours', row.workHours, true)}</td>
           <td>${numInput(idx, 'hourlyRate', row.hourlyRate, false)}</td>
-          <td>${numInput(idx, 'workDays', row.workDays, true)}</td>
           <td>${numInput(idx, 'overtimeHours', row.overtimeHours, true)}</td>
-          <td>${numInput(idx, 'holidayHours', row.holidayHours, true)}</td>
-          <td>${numInput(idx, 'nightHours', row.nightHours, true)}</td>
-          <td>${numInput(idx, 'missionDays', row.missionDays, true)}</td>
-          <td>${numInput(idx, 'lateHours', row.lateHours, true)}</td>
-          <td>${numInput(idx, 'leaveHours', row.leaveHours, true)}</td>
           <td>${numInput(idx, 'baseSalary', row.baseSalary, false)}</td>
+          <td>${numInput(idx, 'responsibility', row.responsibility, false, 'is-highlight')}</td>
+          <td class="dhr-pr-calc" data-payroll-calc="benefitsAndExtra">${fmtMoneyFa(calc.benefitsAndExtra)}</td>
+          <td class="dhr-pr-calc is-ded-total" data-payroll-calc="totalDeductions">${fmtMoneyFa(calc.totalDeductions)}</td>
+          <td class="dhr-pr-calc is-net" data-payroll-calc="netPay">${fmtMoneyFa(calc.netPay)}</td>
+        </tr>`;
+      }
+      if (subTab === 'earnings') {
+        return `<tr data-pr-tr="${idx}">
+          <td>${fa.format(idx + 1)}</td>
+          <td class="dhr-pr-name-ro">${esc(row.name)}</td>
           <td>${numInput(idx, 'food', row.food, false)}</td>
           <td>${numInput(idx, 'housing', row.housing, false)}</td>
           <td>${numInput(idx, 'marriage', row.marriage, false)}</td>
           <td>${numInput(idx, 'child', row.child, false)}</td>
-          <td>${numInput(idx, 'responsibility', row.responsibility, false, 'is-highlight')}</td>
-          <td class="dhr-pr-calc" data-payroll-calc="missionPay">${fmtMoneyFa(calc.missionPay)}</td>
-          <td class="dhr-pr-calc" data-payroll-calc="overtimePay">${fmtMoneyFa(calc.overtimePay)}</td>
-          <td class="dhr-pr-calc" data-payroll-calc="holidayPay">${fmtMoneyFa(calc.holidayPay)}</td>
-          <td class="dhr-pr-calc" data-payroll-calc="nightPay">${fmtMoneyFa(calc.nightPay)}</td>
+          <td>${numInput(idx, 'missionHours', mHrs, true)}</td>
+          <td>${numInput(idx, 'holidayHours', row.holidayHours, true)}</td>
+          <td>${numInput(idx, 'nightHours', row.nightHours, true)}</td>
           <td>${numInput(idx, 'bonus', row.bonus, false)}</td>
           <td>${numInput(idx, 'prevAdj', row.prevAdj, false)}</td>
-          <td>${numInput(idx, 'yearEndRem', row.yearEndRem, false)}</td>
           <td class="dhr-pr-calc is-gross" data-payroll-calc="grossPay">${fmtMoneyFa(calc.grossPay)}</td>
-          <td class="dhr-pr-calc is-ded" data-payroll-calc="lateDed">${fmtMoneyFa(calc.lateDed)}</td>
-          <td>${numInput(idx, 'loan', row.loan, false)}</td>
-          <td>${numInput(idx, 'advance', row.advance, false)}</td>
-          <td>${numInput(idx, 'otherDed', row.otherDed, false)}</td>
-          <td>${numInput(idx, 'suppIns', row.suppIns, false)}</td>
-          <td>${numInput(idx, 'prepaid', row.prepaid, false)}</td>
-          <td class="dhr-pr-calc is-ded-total" data-payroll-calc="totalDeductions">${fmtMoneyFa(calc.totalDeductions)}</td>
-          <td class="dhr-pr-calc is-net" data-payroll-calc="netPay">${fmtMoneyFa(calc.netPay)}</td>
-          <td>${textInput(idx, 'note', row.note, 'توضیح / شبا')}</td>
-        </tr>
-      `;
+        </tr>`;
+      }
+      return `<tr data-pr-tr="${idx}">
+        <td>${fa.format(idx + 1)}</td>
+        <td class="dhr-pr-name-ro">${esc(row.name)}</td>
+        <td>${numInput(idx, 'lateHours', row.lateHours, true)}</td>
+        <td>${numInput(idx, 'leaveHours', row.leaveHours, true)}</td>
+        <td class="dhr-pr-calc is-ded" data-payroll-calc="lateDed">${fmtMoneyFa(calc.lateDed)}</td>
+        <td>${numInput(idx, 'loan', row.loan, false)}</td>
+        <td>${numInput(idx, 'advance', row.advance, false)}</td>
+        <td>${numInput(idx, 'suppIns', row.suppIns, false)}</td>
+        <td>${numInput(idx, 'prepaid', row.prepaid, false)}</td>
+        <td>${textInput(idx, 'sheba', row.sheba, 'IR...')}</td>
+        <td>${textInput(idx, 'note', row.note, 'توضیح')}</td>
+      </tr>`;
+    }).join('');
+
+    const screenFoot = subTab === 'summary' ? `
+      <tr>
+        <td colspan="2"><b>جمع کل</b></td>
+        <td data-payroll-total="workHours">${toFaDigits(fmtHoursEdit(totals.workHours))}</td>
+        <td data-payroll-total="hourlyRate">${fmtMoneyFa(totals.hourlyRate)}</td>
+        <td data-payroll-total="overtimeHours">${toFaDigits(fmtHoursEdit(totals.overtimeHours))}</td>
+        <td data-payroll-total="baseSalary">${fmtMoneyFa(totals.baseSalary)}</td>
+        <td data-payroll-total="responsibility">${fmtMoneyFa(totals.responsibility)}</td>
+        <td data-payroll-total="benefitsAndExtra">${fmtMoneyFa(totals.benefitsAndExtra)}</td>
+        <td class="is-ded-total" data-payroll-total="totalDeductions">${fmtMoneyFa(totals.totalDeductions)}</td>
+        <td class="is-net" data-payroll-total="netPay">${fmtMoneyFa(totals.netPay)}</td>
+      </tr>
+    ` : (subTab === 'earnings' ? `
+      <tr>
+        <td colspan="2"><b>جمع کل</b></td>
+        <td data-payroll-total="food">${fmtMoneyFa(totals.food)}</td>
+        <td data-payroll-total="housing">${fmtMoneyFa(totals.housing)}</td>
+        <td data-payroll-total="marriage">${fmtMoneyFa(totals.marriage)}</td>
+        <td data-payroll-total="child">${fmtMoneyFa(totals.child)}</td>
+        <td data-payroll-total="missionHours">${toFaDigits(fmtHoursEdit(totals.missionHours))}</td>
+        <td data-payroll-total="holidayHours">${toFaDigits(fmtHoursEdit(totals.holidayHours))}</td>
+        <td data-payroll-total="nightHours">${toFaDigits(fmtHoursEdit(totals.nightHours))}</td>
+        <td data-payroll-total="bonus">${fmtMoneyFa(totals.bonus)}</td>
+        <td data-payroll-total="prevAdj">${fmtMoneyFa(totals.prevAdj)}</td>
+        <td class="is-gross" data-payroll-total="grossPay">${fmtMoneyFa(totals.grossPay)}</td>
+      </tr>
+    ` : `
+      <tr>
+        <td colspan="2"><b>جمع کل</b></td>
+        <td data-payroll-total="lateHours">${toFaDigits(fmtHoursEdit(totals.lateHours))}</td>
+        <td data-payroll-total="leaveHours">${toFaDigits(fmtHoursEdit(totals.leaveHours))}</td>
+        <td class="is-ded" data-payroll-total="lateDed">${fmtMoneyFa(totals.lateDed)}</td>
+        <td data-payroll-total="loan">${fmtMoneyFa(totals.loan)}</td>
+        <td data-payroll-total="advance">${fmtMoneyFa(totals.advance)}</td>
+        <td data-payroll-total="suppIns">${fmtMoneyFa(totals.suppIns)}</td>
+        <td data-payroll-total="prepaid">${fmtMoneyFa(totals.prepaid)}</td>
+        <td colspan="2"></td>
+      </tr>
+    `);
+
+    const printFullRows = rows.map((row, idx) => {
+      const calc = computePayrollRow(row);
+      const mHrs = row.missionHours ?? (parseNumInput(row.missionDays) * 8);
+      return `<tr>
+        <td>${fa.format(idx + 1)}</td>
+        <td>${esc(row.name)}</td>
+        <td>${toFaDigits(fmtHoursEdit(row.workHours))}</td>
+        <td>${fmtMoneyFa(row.hourlyRate)}</td>
+        <td>${toFaDigits(fmtHoursEdit(row.overtimeHours))}</td>
+        <td>${toFaDigits(fmtHoursEdit(row.holidayHours))}</td>
+        <td>${toFaDigits(fmtHoursEdit(row.nightHours))}</td>
+        <td>${toFaDigits(fmtHoursEdit(mHrs))}</td>
+        <td>${toFaDigits(fmtHoursEdit(row.lateHours))}</td>
+        <td>${fmtMoneyFa(row.baseSalary)}</td>
+        <td>${fmtMoneyFa(row.food)}</td>
+        <td>${fmtMoneyFa(row.housing)}</td>
+        <td>${fmtMoneyFa(row.marriage)}</td>
+        <td>${fmtMoneyFa(row.child)}</td>
+        <td>${fmtMoneyFa(row.responsibility)}</td>
+        <td>${fmtMoneyFa(calc.overtimePay)}</td>
+        <td>${fmtMoneyFa(calc.holidayPay + calc.nightPay + calc.missionPay)}</td>
+        <td>${fmtMoneyFa(row.bonus)}</td>
+        <td><b>${fmtMoneyFa(calc.grossPay)}</b></td>
+        <td>${fmtMoneyFa(calc.lateDed)}</td>
+        <td>${fmtMoneyFa(parseNumInput(row.loan) + parseNumInput(row.advance) + parseNumInput(row.suppIns) + parseNumInput(row.prepaid) + parseNumInput(row.otherDed))}</td>
+        <td><b>${fmtMoneyFa(calc.totalDeductions)}</b></td>
+        <td><b>${fmtMoneyFa(calc.netPay)}</b></td>
+        <td>${esc(row.note || row.bank || '')}</td>
+      </tr>`;
     }).join('');
 
     return `
@@ -1392,7 +1610,7 @@
           <div class="dhr-ts-mini-right">
             <button type="button" class="dhr-ts-mini-btn" data-action="back-timesheet-people">→ بازگشت</button>
             <b>لیست حقوق ${esc(monthObj.label)}</b>
-            <em>${fa.format(rows.length)} نفر · جمع خالص: <strong data-payroll-summary-net>${fmtMoneyFa(totals.netPay)}</strong> ریال</em>
+            <em>${fa.format(rows.length)} نفر · خالص: <strong data-payroll-summary-net>${fmtMoneyFa(totals.netPay)}</strong> ریال</em>
           </div>
           <div class="dhr-ts-mini-actions">
             <button type="button" class="dhr-ts-mini-btn" data-payroll-add>+ ردیف جدید</button>
@@ -1407,90 +1625,56 @@
               <div class="dhr-a4-org-title">شرکت سمندیس / پروژه دارایی</div>
               <div class="dhr-a4-title-center">
                 <h1>لیست حقوق و دستمزد کارکنان کارگاه دارایی · ${esc(monthTitleOnly)} ماه ${yearFaOnly}</h1>
-                <div class="dhr-a4-person-sub">محاسبه خودکار بر اساس تایم‌شیت ماهانه (مبالغ به ریال)</div>
+                <div class="dhr-a4-person-sub">محاسبه ساعتی بر اساس تایم‌شیت ماهانه (مبنای ۲۲۰ ساعت · مبالغ به ریال)</div>
               </div>
               <div class="dhr-a4-logo-wrap">${samandisLogoSrc ? `<img class="dhr-a4-logo" src="${esc(samandisLogoSrc)}" alt="نشان سمندیس">` : ''}</div>
             </header>
-            <div class="dhr-payroll-table-wrap">
-              <table class="dhr-payroll-table">
+            <div class="dhr-section-tabs dhr-no-print" style="margin:0">
+              ${tabDefs.map(([k, lbl]) => `<button type="button" class="${subTab === k ? 'active' : ''}" data-payroll-tab="${k}">${lbl}</button>`).join('')}
+            </div>
+            <div class="dhr-payroll-screen-wrap dhr-no-print">
+              <table class="dhr-payroll-table is-fit">
+                <thead>${screenHead}</thead>
+                <tbody>${screenRows}</tbody>
+                <tfoot>${screenFoot}</tfoot>
+              </table>
+            </div>
+            <div class="dhr-payroll-print-only">
+              <table class="dhr-payroll-table is-print-full">
                 <thead>
-                  <tr class="dhr-pr-group-row">
-                    <th colspan="11" class="is-grp-base">اطلاعات پایه و کارکرد (از تایم‌شیت)</th>
-                    <th colspan="14" class="is-grp-earn">حقوق و مزایا (ریال)</th>
-                    <th colspan="9" class="is-grp-ded">کسورات، خالص پرداختی و توضیحات (ریال)</th>
-                  </tr>
-                  <tr class="dhr-pr-col-row">
-                    <th class="dhr-pr-sticky-idx">ردیف</th>
-                    <th class="dhr-pr-sticky-name">نام و نام خانوادگی</th>
-                    <th>ساعت کارکرد</th>
-                    <th>نرخ حقوق</th>
-                    <th>روز کارکرد</th>
-                    <th>اضافه‌کاری</th>
-                    <th>تعطیل‌کاری</th>
-                    <th>شب‌کاری</th>
-                    <th>مأموریت (روز)</th>
-                    <th>تأخیر</th>
-                    <th>مرخصی</th>
-                    <th>حقوق پایه</th>
-                    <th>بن و خواربار</th>
-                    <th>حق مسکن</th>
-                    <th>حق تأهل</th>
-                    <th>حق اولاد</th>
-                    <th>حق مسئولیت</th>
-                    <th>حق مأموریت</th>
-                    <th>مبلغ اضافه‌کاری</th>
-                    <th>مبلغ تعطیل‌کاری</th>
-                    <th>مبلغ شب‌کاری</th>
-                    <th>پاداش</th>
-                    <th>تعدیل ماه قبل</th>
-                    <th>تتمه</th>
-                    <th>مجموع حقوق دریافتی</th>
-                    <th>کسر تأخیر</th>
-                    <th>وام</th>
-                    <th>مساعده</th>
-                    <th>سایر کسورات</th>
-                    <th>بیمه تکمیلی</th>
-                    <th>علی‌الحساب</th>
-                    <th>مجموع کسورات</th>
-                    <th>مانده / خالص پرداختی</th>
-                    <th>توضیحات</th>
+                  <tr>
+                    <th>ردیف</th><th>نام و نام خانوادگی</th><th>کارکرد(س)</th><th>نرخ ساعتی</th>
+                    <th>اضافه(س)</th><th>تعطیل(س)</th><th>شب(س)</th><th>مأموریت(س)</th><th>تأخیر(س)</th>
+                    <th>حقوق پایه</th><th>بن</th><th>مسکن</th><th>تأهل</th><th>اولاد</th><th>حق مسئولیت</th>
+                    <th>مبلغ اضافه</th><th>تعطیل/شب/مأموریت</th><th>پاداش</th><th>مجموع حقوق</th>
+                    <th>کسر تأخیر</th><th>سایر کسورات/وام</th><th>جمع کسورات</th><th>خالص پرداختی</th><th>توضیحات</th>
                   </tr>
                 </thead>
-                <tbody>${bodyRows}</tbody>
+                <tbody>${printFullRows}</tbody>
                 <tfoot>
                   <tr>
-                    <td colspan="2" class="dhr-pr-sticky-idx"><b>جمع کل</b></td>
-                    <td data-payroll-total="workHours">${toFaDigits(fmtHoursEdit(totals.workHours))}</td>
-                    <td data-payroll-total="hourlyRate">${fmtMoneyFa(totals.hourlyRate)}</td>
-                    <td data-payroll-total="workDays">${toFaDigits(fmtHoursEdit(totals.workDays))}</td>
-                    <td data-payroll-total="overtimeHours">${toFaDigits(fmtHoursEdit(totals.overtimeHours))}</td>
-                    <td data-payroll-total="holidayHours">${toFaDigits(fmtHoursEdit(totals.holidayHours))}</td>
-                    <td data-payroll-total="nightHours">${toFaDigits(fmtHoursEdit(totals.nightHours))}</td>
-                    <td data-payroll-total="missionDays">${toFaDigits(fmtHoursEdit(totals.missionDays))}</td>
-                    <td data-payroll-total="lateHours">${toFaDigits(fmtHoursEdit(totals.lateHours))}</td>
-                    <td data-payroll-total="leaveHours">${toFaDigits(fmtHoursEdit(totals.leaveHours))}</td>
-                    <td data-payroll-total="baseSalary">${fmtMoneyFa(totals.baseSalary)}</td>
-                    <td data-payroll-total="food">${fmtMoneyFa(totals.food)}</td>
-                    <td data-payroll-total="housing">${fmtMoneyFa(totals.housing)}</td>
-                    <td data-payroll-total="marriage">${fmtMoneyFa(totals.marriage)}</td>
-                    <td data-payroll-total="child">${fmtMoneyFa(totals.child)}</td>
-                    <td data-payroll-total="responsibility">${fmtMoneyFa(totals.responsibility)}</td>
-                    <td data-payroll-total="missionPay">${fmtMoneyFa(totals.missionPay)}</td>
-                    <td data-payroll-total="overtimePay">${fmtMoneyFa(totals.overtimePay)}</td>
-                    <td data-payroll-total="holidayPay">${fmtMoneyFa(totals.holidayPay)}</td>
-                    <td data-payroll-total="nightPay">${fmtMoneyFa(totals.nightPay)}</td>
-                    <td data-payroll-total="bonus">${fmtMoneyFa(totals.bonus)}</td>
-                    <td data-payroll-total="prevAdj">${fmtMoneyFa(totals.prevAdj)}</td>
-                    <td data-payroll-total="yearEndRem">${fmtMoneyFa(totals.yearEndRem)}</td>
-                    <td class="is-gross" data-payroll-total="grossPay">${fmtMoneyFa(totals.grossPay)}</td>
-                    <td class="is-ded" data-payroll-total="lateDed">${fmtMoneyFa(totals.lateDed)}</td>
-                    <td data-payroll-total="loan">${fmtMoneyFa(totals.loan)}</td>
-                    <td data-payroll-total="advance">${fmtMoneyFa(totals.advance)}</td>
-                    <td data-payroll-total="otherDed">${fmtMoneyFa(totals.otherDed)}</td>
-                    <td data-payroll-total="suppIns">${fmtMoneyFa(totals.suppIns)}</td>
-                    <td data-payroll-total="prepaid">${fmtMoneyFa(totals.prepaid)}</td>
-                    <td class="is-ded-total" data-payroll-total="totalDeductions">${fmtMoneyFa(totals.totalDeductions)}</td>
-                    <td class="is-net" data-payroll-total="netPay">${fmtMoneyFa(totals.netPay)}</td>
+                    <td colspan="2"><b>جمع کل</b></td>
+                    <td>${toFaDigits(fmtHoursEdit(totals.workHours))}</td>
+                    <td>${fmtMoneyFa(totals.hourlyRate)}</td>
+                    <td>${toFaDigits(fmtHoursEdit(totals.overtimeHours))}</td>
+                    <td>${toFaDigits(fmtHoursEdit(totals.holidayHours))}</td>
+                    <td>${toFaDigits(fmtHoursEdit(totals.nightHours))}</td>
+                    <td>${toFaDigits(fmtHoursEdit(totals.missionHours))}</td>
+                    <td>${toFaDigits(fmtHoursEdit(totals.lateHours))}</td>
+                    <td>${fmtMoneyFa(totals.baseSalary)}</td>
+                    <td>${fmtMoneyFa(totals.food)}</td>
+                    <td>${fmtMoneyFa(totals.housing)}</td>
+                    <td>${fmtMoneyFa(totals.marriage)}</td>
+                    <td>${fmtMoneyFa(totals.child)}</td>
+                    <td>${fmtMoneyFa(totals.responsibility)}</td>
+                    <td>${fmtMoneyFa(totals.overtimePay)}</td>
+                    <td>${fmtMoneyFa(totals.holidayPay + totals.nightPay + totals.missionPay)}</td>
+                    <td>${fmtMoneyFa(totals.bonus)}</td>
+                    <td><b>${fmtMoneyFa(totals.grossPay)}</b></td>
+                    <td>${fmtMoneyFa(totals.lateDed)}</td>
+                    <td>${fmtMoneyFa(totals.loan + totals.advance + totals.suppIns + totals.prepaid + totals.otherDed)}</td>
+                    <td><b>${fmtMoneyFa(totals.totalDeductions)}</b></td>
+                    <td><b>${fmtMoneyFa(totals.netPay)}</b></td>
                     <td></td>
                   </tr>
                 </tfoot>
@@ -2274,7 +2458,12 @@
       const rows = ensureMonthPayroll(selectedPayrollMonth.value, false);
       exportPayrollXlsx(monthObj, rows);
     }));
+    root.querySelectorAll('[data-payroll-tab]').forEach((btn) => btn.addEventListener('click', () => {
+      payrollSubTab.value = btn.dataset.payrollTab || 'summary';
+      renderPage();
+    }));
     root.querySelectorAll('[data-payroll-print]').forEach((btn) => btn.addEventListener('click', () => {
+      renderPage();
       document.body.classList.add('dhr-print-landscape');
       let pageStyle = document.querySelector('#dhr-landscape-page-style');
       if (!pageStyle) {
@@ -2294,7 +2483,7 @@
     }));
     const refreshPayrollTotalsDom = (rows) => {
       const totals = computePayrollTotals(rows);
-      const decKeys = new Set(['workHours', 'workDays', 'overtimeHours', 'holidayHours', 'nightHours', 'missionDays', 'lateHours', 'leaveHours']);
+      const decKeys = new Set(['workHours', 'overtimeHours', 'holidayHours', 'nightHours', 'missionHours', 'lateHours', 'leaveHours']);
       root.querySelectorAll('[data-payroll-total]').forEach((td) => {
         const key = td.dataset.payrollTotal;
         td.textContent = decKeys.has(key) ? toFaDigits(fmtHoursEdit(totals[key])) : fmtMoneyFa(totals[key]);
@@ -2690,38 +2879,31 @@
       #hr-view .dhr-ts-mini-btn.is-payroll:hover{background:#fff2cc}
       #hr-view .dhr-payroll-stage{display:grid;gap:12px}
       #hr-view .dhr-payroll-sheet{display:grid;gap:10px;padding:16px 18px;border:1px solid #dbe5ee;border-radius:14px;background:#fff;box-shadow:0 8px 24px #112a400a;font-family:'B Nazanin','BNazanin','Vazirmatn',Tahoma,sans-serif}
-      #hr-view .dhr-payroll-header h1{font-size:1.15rem}
-      #hr-view .dhr-payroll-table-wrap{overflow:auto;max-height:calc(100vh - 250px);border:1px solid #c9d7e3;border-radius:10px}
-      #hr-view .dhr-payroll-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:.76rem;background:#fff}
-      #hr-view .dhr-payroll-table th,#hr-view .dhr-payroll-table td{border:1px solid #cfdce6;padding:4px 5px;text-align:center;vertical-align:middle;white-space:nowrap}
-      #hr-view .dhr-payroll-table .dhr-pr-group-row th{font-size:.78rem;font-weight:900;padding:6px 8px}
-      #hr-view .dhr-payroll-table .is-grp-base{background:#eef5fa;color:#1d496b}
-      #hr-view .dhr-payroll-table .is-grp-earn{background:#eef7f1;color:#1b5e3d}
-      #hr-view .dhr-payroll-table .is-grp-ded{background:#fff5f3;color:#8c2d2a}
-      #hr-view .dhr-payroll-table .dhr-pr-col-row th{position:sticky;top:0;z-index:2;background:#f7fafc;color:#22415c;font-size:.72rem;font-weight:800;padding:6px 5px}
-      #hr-view .dhr-payroll-table .dhr-pr-sticky-idx{position:sticky;right:0;z-index:3;background:#f9fbfd;width:48px;min-width:48px;max-width:48px;box-sizing:border-box}
-      #hr-view .dhr-payroll-table .dhr-pr-sticky-name{position:sticky;right:48px;z-index:3;background:#f9fbfd;min-width:146px;box-shadow:-4px 0 8px #163a580f}
-      #hr-view .dhr-payroll-table thead .dhr-pr-sticky-idx,#hr-view .dhr-payroll-table thead .dhr-pr-sticky-name{z-index:5}
-      #hr-view .dhr-payroll-table tbody td.dhr-pr-sticky-idx,#hr-view .dhr-payroll-table tbody td.dhr-pr-sticky-name{background:#fff}
+      #hr-view .dhr-payroll-header h1{font-size:1.05rem}
+      #hr-view .dhr-payroll-screen-wrap{overflow:visible;border:1px solid #c9d7e3;border-radius:10px}
+      #hr-view .dhr-payroll-table{width:100%;border-collapse:collapse;font-size:.73rem;background:#fff}
+      #hr-view .dhr-payroll-table.is-fit{table-layout:auto;width:100%;min-width:0}
+      #hr-view .dhr-payroll-table th,#hr-view .dhr-payroll-table td{border:1px solid #cfdce6;padding:4px 3px;text-align:center;vertical-align:middle}
+      #hr-view .dhr-payroll-table thead th{background:#f4f8fb;color:#22415c;font-size:.69rem;font-weight:800;padding:6px 4px;white-space:nowrap}
       #hr-view .dhr-payroll-table tbody tr:hover td{background:#f8fbff}
-      #hr-view .dhr-pr-del-row{margin-right:4px;border:0;background:transparent;color:#c2524c;font-size:.82rem;line-height:1;padding:0 3px;opacity:.55}
+      #hr-view .dhr-pr-name-ro{font-weight:800;color:#1d496b;font-size:.74rem;text-align:right!important;padding:4px 7px!important;white-space:nowrap}
+      #hr-view .dhr-pr-del-row{margin-right:2px;border:0;background:transparent;color:#c2524c;font-size:.82rem;line-height:1;padding:0 2px;opacity:.55}
       #hr-view .dhr-pr-del-row:hover{opacity:1}
-      #hr-view .dhr-pr-cell{position:relative;min-width:74px}
+      #hr-view .dhr-pr-cell{position:relative;min-width:0}
       #hr-view .dhr-pr-cell.is-highlight .dhr-pr-input{background:#fffdf3;border-color:#e8d399;font-weight:700}
-      #hr-view .dhr-pr-input{width:100%;min-width:72px;box-sizing:border-box;border:1px solid #dce6ee;border-radius:6px;padding:3px 5px;background:#fff;color:#173550;font-family:inherit;font-size:.76rem;text-align:center}
-      #hr-view .dhr-pr-input[data-payroll-kind="hours"]{min-width:50px}
-      #hr-view .dhr-pr-input.is-text{min-width:130px;text-align:right;font-family:'Vazirmatn',Tahoma,sans-serif;font-size:.72rem}
+      #hr-view .dhr-pr-input{width:100%;min-width:0;box-sizing:border-box;border:1px solid #dce6ee;border-radius:6px;padding:3px 3px;background:#fff;color:#173550;font-family:inherit;font-size:.72rem;text-align:center}
+      #hr-view .dhr-pr-input.is-text{text-align:right;font-family:'Vazirmatn',Tahoma,sans-serif;font-size:.69rem;padding:3px 5px}
       #hr-view .dhr-pr-input:focus{outline:0;border-color:#265b80;background:#f4f9fd}
-      #hr-view .dhr-pr-print{display:none}
-      #hr-view .dhr-pr-calc{background:#fbfdff;color:#1c3d59;font-weight:700;padding:4px 7px!important}
+      #hr-view .dhr-pr-calc{background:#fbfdff;color:#1c3d59;font-weight:700;padding:4px 4px!important;white-space:nowrap}
       #hr-view .dhr-pr-calc.is-gross{background:#eef8f2;color:#17603c;font-weight:900}
       #hr-view .dhr-pr-calc.is-ded{background:#fff8f8;color:#9d3733}
       #hr-view .dhr-pr-calc.is-ded-total{background:#fff1ef;color:#922a26;font-weight:900}
       #hr-view .dhr-pr-calc.is-net{background:#eaf2f9;color:#113958;font-weight:900}
-      #hr-view .dhr-payroll-table tfoot td{background:#e9f1f7;color:#143652;font-weight:900;font-size:.78rem;padding:6px 6px}
+      #hr-view .dhr-payroll-table tfoot td{background:#e9f1f7;color:#143652;font-weight:900;font-size:.74rem;padding:6px 4px;white-space:nowrap}
       #hr-view .dhr-payroll-table tfoot td.is-gross{background:#dff1e6;color:#155334}
       #hr-view .dhr-payroll-table tfoot td.is-ded-total{background:#fbe3e0;color:#822420}
       #hr-view .dhr-payroll-table tfoot td.is-net{background:#d8e7f4;color:#0e304c}
+      #hr-view .dhr-payroll-print-only{display:none}
       #hr-view .dhr-payroll-signatures{display:none}
       @page{size:A4 portrait;margin:6mm}
       @media print{
@@ -2740,13 +2922,10 @@
         body.dhr-print-landscape #hr-view>.module-pane,
         body.dhr-print-landscape #hr-view .dhr{position:static!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;overflow:visible!important}
         body.dhr-print-landscape #hr-view .dhr-payroll-sheet{padding:2mm!important;border:0!important;box-shadow:none!important;gap:4px!important}
-        body.dhr-print-landscape #hr-view .dhr-payroll-table-wrap{overflow:visible!important;max-height:none!important;border:0!important}
-        body.dhr-print-landscape #hr-view .dhr-payroll-table{width:100%!important;font-size:6.6pt!important}
-        body.dhr-print-landscape #hr-view .dhr-payroll-table th,
-        body.dhr-print-landscape #hr-view .dhr-payroll-table td{position:static!important;padding:2px 2px!important;white-space:normal!important}
-        body.dhr-print-landscape #hr-view .dhr-pr-input{display:none!important}
-        body.dhr-print-landscape #hr-view .dhr-pr-print{display:inline!important;font-size:6.6pt!important}
-        body.dhr-print-landscape #hr-view .dhr-pr-cell{min-width:0!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-print-only{display:block!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-table.is-print-full{width:100%!important;font-size:6.5pt!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-table.is-print-full th,
+        body.dhr-print-landscape #hr-view .dhr-payroll-table.is-print-full td{padding:2px 2px!important;white-space:normal!important}
         body.dhr-print-landscape #hr-view .dhr-payroll-signatures{display:grid!important;padding-top:6px!important}
         body.dhr-print-landscape #hr-view .dhr-payroll-signatures>div{gap:14px!important;padding:4px 6px!important;font-size:7pt!important}
         body:has(#hr-view.is-active .dhr-a4-sheet) #portal-home,
