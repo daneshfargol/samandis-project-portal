@@ -2470,7 +2470,97 @@
   const openLeave = () => modal('درخواست مرخصی یا مأموریت', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,item.name]))}${selectField('type','نوع درخواست',[['مرخصی','مرخصی'],['ماموریت','ماموریت']])}${field('start','از تاریخ',TODAY,'date')}${field('end','تا تاریخ',TODAY,'date')}<div class="dhr-field full"><label>دلیل</label><textarea name="reason"></textarea></div></div>`, (values) => { state.leaves.push({id:uid(),...values,status:'pending'}); save(); toast('درخواست ثبت شد.'); });
   const openContract = (record) => modal(record ? 'ویرایش قرارداد' : 'قرارداد جدید', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,item.name]),record?.personId || '')}${field('number','شماره قرارداد',record?.number || '')}${field('start','شروع',record?.start || TODAY,'date')}${field('end','تاریخ انقضا',record?.end || '','date')}</div>`, (values) => { if (record) Object.assign(record,values); else state.contracts.push({id:uid(),...values,status:'active'}); save(); toast('قرارداد ذخیره شد.'); });
   const openTraining = (record) => modal(record ? 'ویرایش آموزش' : 'آموزش جدید', `<div class="dhr-form">${field('title','عنوان آموزش',record?.title || '')}${selectField('discipline','دیسیپلین',['Civil','Mechanical','Electrical','HSE','Planning & Project Control','QA/QC','Procurement','Project Management'].map((item)=>[item,item]),record?.discipline || 'Civil')}${selectField('level','سطح',[['introductory','مقدماتی'],['intermediate','متوسط'],['advanced','پیشرفته']],record?.level || 'introductory')}${field('kind','نوع محتوا',record?.kind || 'دوره تخصصی')}${field('source','منبع / برگزارکننده',record?.source || '')}${field('url','لینک منبع (اختیاری)',record?.url || '')}${field('published','تاریخ انتشار',record?.published || TODAY,'date')}<div class="dhr-field full"><label>توضیحات</label><textarea name="description">${esc(record?.description || '')}</textarea></div></div>`, (values) => { if (record) Object.assign(record,values); else state.trainings.push({id:uid(),...values}); save(); toast('آموزش ذخیره شد.'); });
-  const profile = (record, opts = {}) => { const prof = getPersonPayrollProfile(record); const relevant = state.trainings.filter((item) => item.discipline === record.discipline); const records = state.trainingRecords.filter((item) => item.personId === record.id); modal(`پروفایل ${esc(record.name)}`, `<div class="dhr-note">${esc(record.position)} · ${esc(record.unit)} · ${esc(record.discipline)}</div><div class="dhr-note" style="background:#fbfdfe;border:1px solid #e1eaf0;line-height:1.95"><b>مشخصات فردی و پرونده:</b> کد ملی <b>${esc(record.nationalCode || '—')}</b> · شماره شناسنامه <b>${esc(record.birthCertNo || '—')}</b> · نام پدر <b>${esc(record.fatherName || '—')}</b> · تاریخ تولد <b>${esc(record.birthDate || '—')}</b> · محل صدور <b>${esc(record.issuePlace || '—')}</b> · مدرک <b>${esc(record.education || '—')}</b> · نظام وظیفه <b>${esc(record.militaryStatus || '—')}</b>${record.address ? `<br><b>آدرس:</b> ${esc(record.address)}` : ''}</div><div class="dhr-note" style="background:#f9fbfd;border:1px solid #e1eaf0;line-height:1.9"><b>اطلاعات حقوقی پرونده:</b> حقوق پایه <b>${fmtMoneyFa(prof.baseSalary)}</b> ریال · نرخ ${prof.wageType === 'daily' ? 'روزانه' : 'ساعتی'} <b>${fmtMoneyFa(prof.wageRate)}</b> ریال${prof.wageType === 'daily' ? ` (معادل ساعتی ${fmtMoneyFa(prof.hourlyRate)})` : ''} · حق مسئولیت <b>${fmtMoneyFa(prof.responsibility)}</b> ریال · ${prof.maritalStatus === 'married' ? `متأهل (حق تأهل ${fmtMoneyFa(prof.marriage)})` : 'مجرد'} · ${fa.format(prof.childrenCount)} فرزند (حق اولاد <b>${fmtMoneyFa(prof.child)}</b> ریال)</div><h4>آموزش‌های پیشنهادی</h4>${relevant.length ? `<table class="dhr-table"><tbody>${relevant.map((item) => { const done = records.find((row)=>row.trainingId === item.id); return `<tr><td><b>${esc(item.title)}</b><br><small>دلیل پیشنهاد: مرتبط با دیسیپلین ${esc(record.discipline)} و سمت ${esc(record.position)}</small></td><td>${badge(done?.status || 'pending')}</td><td><button type="button" class="dhr-quiet" data-training-person="${record.id}" data-training-id="${item.id}">${done ? 'تغییر وضعیت' : 'ذخیره آموزش'}</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="dhr-empty">برای این دیسیپلین آموزشی ثبت نشده است.</div>'}<div style="margin-top:14px;display:flex;gap:8px"><button type="button" class="dhr-primary" data-edit-person="${record.id}">ویرایش اطلاعات و حقوق پایه</button><button type="button" class="dhr-danger" data-deactivate="${record.id}">${record.active ? 'غیرفعال‌سازی پرسنل' : 'فعال‌سازی پرسنل'}</button></div>`, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => profile(person(record.id) || record, o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-training-person]').forEach((button) => button.addEventListener('click', () => { const found = state.trainingRecords.find((row)=>row.personId === button.dataset.trainingPerson && row.trainingId === button.dataset.trainingId); if (found) found.status = found.status === 'completed' ? 'saved' : 'completed'; else state.trainingRecords.push({id:uid(),personId:button.dataset.trainingPerson,trainingId:button.dataset.trainingId,status:'saved',completed:''}); save(); profile(record, { keepStack: true }); })); dialog.querySelector('[data-edit-person]')?.addEventListener('click', () => { pushModalBack(); openPerson(record, '', { keepStack: true }); }); dialog.querySelector('[data-deactivate]')?.addEventListener('click', () => { record.active = !record.active; save(); if (modalStack.length) goModalBack(); else dialog.close(); renderPage(); toast('وضعیت پرسنل به‌روزرسانی شد.'); }); };
+  const profile = (record, opts = {}) => {
+    const prof = getPersonPayrollProfile(record);
+    const relevant = state.trainings.filter((item) => item.discipline === record.discipline);
+    const records = state.trainingRecords.filter((item) => item.personId === record.id);
+    const initials = (record.name || '').trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('');
+    const roField = (lbl, val, extra = '') => `<div class="dhr-pf-item ${extra}"><span>${lbl}</span><b>${esc(val || '—')}</b></div>`;
+    const typeLabel = ({ employee: 'کارمند', contractor: 'پیمانکار', consultant: 'مشاور' })[record.type] || record.type || 'کارمند';
+    const bodyHtml = `
+      <div class="dhr-pf-dossier">
+        <div class="dhr-pf-hero">
+          <div class="dhr-pf-hero-right">
+            <span class="dhr-pf-avatar">${esc(initials)}</span>
+            <div>
+              <h4>${esc(record.name)}</h4>
+              <p>${esc(record.position || '—')} · ${esc(record.unit || '—')} · کد پرسنلی ${esc(record.code || '—')}</p>
+            </div>
+          </div>
+          <div class="dhr-pf-hero-badges">
+            ${badge(record.active ? 'active' : 'inactive')}
+            <span class="dhr-badge muted">${esc(typeLabel)}</span>
+          </div>
+        </div>
+
+        <section class="dhr-pf-section">
+          <header><span>۱</span><h5>مشخصات هویتی و فردی</h5></header>
+          <div class="dhr-pf-grid">
+            ${roField('نام و نام خانوادگی', record.name)}
+            ${roField('نام پدر', record.fatherName)}
+            ${roField('کد ملی', record.nationalCode)}
+            ${roField('شماره شناسنامه', record.birthCertNo)}
+            ${roField('تاریخ تولد', record.birthDate)}
+            ${roField('محل صدور شناسنامه', record.issuePlace)}
+            ${roField('وضعیت تأهل', prof.maritalStatus === 'married' ? 'متأهل' : 'مجرد')}
+            ${roField('تعداد اولاد', `${fa.format(prof.childrenCount)} فرزند`)}
+            ${roField('وضعیت نظام وظیفه', record.militaryStatus)}
+            ${roField('آخرین مدرک تحصیلی', record.education)}
+            ${roField('شماره تماس', record.phone)}
+            ${roField('آدرس محل سکونت', record.address, 'is-full')}
+          </div>
+        </section>
+
+        <section class="dhr-pf-section">
+          <header><span>۲</span><h5>اطلاعات شغلی و همکاری</h5></header>
+          <div class="dhr-pf-grid">
+            ${roField('واحد سازمانی', record.unit)}
+            ${roField('سمت سازمانی', record.position)}
+            ${roField('دیسیپلین / تخصص', record.discipline)}
+            ${roField('نوع همکاری', typeLabel)}
+            ${roField('تاریخ شروع همکاری', record.started)}
+            ${roField('تاریخ پایان همکاری', record.ended || 'در حال همکاری')}
+          </div>
+        </section>
+
+        <section class="dhr-pf-section">
+          <header><span>۳</span><h5>پارامترهای حقوق و مزایا (متصل به لیست حقوق)</h5></header>
+          <div class="dhr-pf-grid">
+            ${roField('حقوق پایه ماهیانه', `${fmtMoneyFa(prof.baseSalary)} ریال`)}
+            ${roField(prof.wageType === 'daily' ? 'دستمزد روزانه' : 'دستمزد ساعتی', `${fmtMoneyFa(prof.wageRate)} ریال${prof.wageType === 'daily' ? ` (ساعتی ${fmtMoneyFa(prof.hourlyRate)})` : ''}`)}
+            ${roField('حق مسئولیت', `${fmtMoneyFa(prof.responsibility)} ریال`)}
+            ${roField('حق تأهل (خودکار)', `${fmtMoneyFa(prof.marriage)} ریال`, 'is-accent')}
+            ${roField('حق اولاد (خودکار)', `${fmtMoneyFa(prof.child)} ریال`, 'is-accent')}
+            ${roField('بن و خواربار', `${fmtMoneyFa(prof.food)} ریال`)}
+            ${roField('حق مسکن', `${fmtMoneyFa(prof.housing)} ریال`)}
+            ${roField('نام بانک', prof.bank)}
+            ${roField('شماره شبا', prof.sheba, 'is-full')}
+          </div>
+        </section>
+
+        <section class="dhr-pf-section">
+          <header><span>۴</span><h5>آموزش‌های پیشنهادی</h5></header>
+          ${relevant.length ? `<table class="dhr-table"><tbody>${relevant.map((item) => { const done = records.find((row) => row.trainingId === item.id); return `<tr><td><b>${esc(item.title)}</b><br><small>مرتبط با دیسیپلین ${esc(record.discipline)} و سمت ${esc(record.position)}</small></td><td>${badge(done?.status || 'pending')}</td><td><button type="button" class="dhr-quiet" data-training-person="${record.id}" data-training-id="${item.id}">${done ? 'تغییر وضعیت' : 'ذخیره آموزش'}</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="dhr-empty" style="padding:18px">برای این دیسیپلین آموزشی ثبت نشده است.</div>'}
+        </section>
+
+        <div class="dhr-pf-actions">
+          <button type="button" class="dhr-primary" data-edit-person="${record.id}">ویرایش اطلاعات و حقوق پایه</button>
+          <button type="button" class="dhr-danger" data-deactivate="${record.id}">${record.active ? 'غیرفعال‌سازی پرسنل' : 'فعال‌سازی پرسنل'}</button>
+        </div>
+      </div>
+    `;
+    modal(`پروفایل و پرونده پرسنلی · ${esc(record.name)}`, bodyHtml, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => profile(person(record.id) || record, o) });
+    const dialog = document.querySelector('#dhr-modal');
+    dialog.querySelectorAll('[data-training-person]').forEach((button) => button.addEventListener('click', () => {
+      const found = state.trainingRecords.find((row) => row.personId === button.dataset.trainingPerson && row.trainingId === button.dataset.trainingId);
+      if (found) found.status = found.status === 'completed' ? 'saved' : 'completed';
+      else state.trainingRecords.push({ id: uid(), personId: button.dataset.trainingPerson, trainingId: button.dataset.trainingId, status: 'saved', completed: '' });
+      save();
+      profile(record, { keepStack: true });
+    }));
+    dialog.querySelector('[data-edit-person]')?.addEventListener('click', () => { pushModalBack(); openPerson(record, '', { keepStack: true }); });
+    dialog.querySelector('[data-deactivate]')?.addEventListener('click', () => { record.active = !record.active; save(); if (modalStack.length) goModalBack(); else dialog.close(); renderPage(); toast('وضعیت پرسنل به‌روزرسانی شد.'); });
+  };
   const openPersonDocument = (record, category, opts = {}) => { const labels = {personnel:'مدارک پرسنلی',contract:'قرارداد',other:'سایر اسناد مربوطه'}; const docs = state.personnelDocuments.filter((item) => item.personId === record.id && item.category === category); modal(`${labels[category]} · ${record.name}`, `<div class="dhr-note">فایل انتخاب‌شده در نسخه دمو به‌صورت نام و مشخصات فایل در مرورگر ذخیره می‌شود.</div><div class="dhr-form"><div class="dhr-field full"><label>انتخاب فایل</label><input name="file" type="file" required></div><div class="dhr-field full"><label>توضیح (اختیاری)</label><textarea name="note" placeholder="مثلاً تصویر قرارداد امضاشده یا کارت ملی"></textarea></div></div>${docs.length ? `<div class="dhr-note" style="margin-top:14px"><b>فایل‌های ثبت‌شده</b><br>${docs.map((item) => `• ${esc(item.name)}${item.note ? ` · ${esc(item.note)}` : ''}`).join('<br>')}</div>` : '<div class="dhr-note" style="margin-top:14px">هنوز فایلی در این دسته ثبت نشده است.</div>'}`, (values, form) => { const file = form.querySelector('[name="file"]').files[0]; if (!file) { toast('یک فایل انتخاب کنید.'); return false; } state.personnelDocuments.push({id:uid(),personId:record.id,category,name:file.name,size:file.size,note:values.note || '',savedAt:new Date().toISOString()}); save(); toast('فایل در داده‌های دمو ثبت شد.'); }, 'ثبت فایل', { ...opts, reopen: (o) => openPersonDocument(person(record.id) || record, category, o) }); };
   const bind = (root, modalMode = false) => {
     const calendarCard = root.querySelector('.dhr-tile-contractors');
@@ -3079,6 +3169,26 @@
       #hr-view .dhr-payroll-table tfoot td.is-net{background:#d8e7f4;color:#0e304c}
       #hr-view .dhr-payroll-print-only{display:none}
       #hr-view .dhr-payroll-signatures{display:none}
+      #dhr-modal .dhr-pf-dossier{display:grid;gap:14px}
+      #dhr-modal .dhr-pf-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border:1px solid #dbe5ee;border-radius:14px;background:linear-gradient(135deg,#f6fafe,#eef4f9)}
+      #dhr-modal .dhr-pf-hero-right{display:flex;align-items:center;gap:12px;min-width:0}
+      #dhr-modal .dhr-pf-avatar{display:grid;place-items:center;flex:0 0 auto;width:44px;height:44px;border-radius:14px;background:#1d496b;color:#fff;font-size:.95rem;font-weight:900}
+      #dhr-modal .dhr-pf-hero h4{margin:0;color:#173b55;font-size:.96rem}
+      #dhr-modal .dhr-pf-hero p{margin:4px 0 0;color:#5c7489;font-size:.74rem}
+      #dhr-modal .dhr-pf-hero-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      #dhr-modal .dhr-pf-section{border:1px solid #e1eaf0;border-radius:14px;background:#fff;overflow:hidden}
+      #dhr-modal .dhr-pf-section>header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #e8eff3;background:#f8fafc}
+      #dhr-modal .dhr-pf-section>header span{display:grid;place-items:center;width:20px;height:20px;border-radius:7px;background:#1d496b;color:#fff;font-size:.68rem;font-weight:900}
+      #dhr-modal .dhr-pf-section>header h5{margin:0;color:#1d496b;font-size:.82rem;font-weight:800}
+      #dhr-modal .dhr-pf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:13px 14px}
+      #dhr-modal .dhr-pf-item{display:grid;gap:4px;padding:8px 10px;border:1px solid #e9f0f5;border-radius:10px;background:#fbfdfe}
+      #dhr-modal .dhr-pf-item.is-full{grid-column:1/-1}
+      #dhr-modal .dhr-pf-item.is-accent{border-color:#d8e7f4;background:#f3f8fc}
+      #dhr-modal .dhr-pf-item span{color:#71859a;font-size:.67rem;font-weight:700}
+      #dhr-modal .dhr-pf-item b{color:#173b55;font-size:.77rem;font-weight:800;line-height:1.5;word-break:break-word}
+      #dhr-modal .dhr-pf-actions{display:flex;gap:8px;justify-content:flex-start;padding-top:4px}
+      @media(max-width:720px){#dhr-modal .dhr-pf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dhr-modal .dhr-pf-hero{flex-direction:column;align-items:flex-start}}
+      @media(max-width:480px){#dhr-modal .dhr-pf-grid{grid-template-columns:1fr}}
       @page{size:A4 portrait;margin:6mm}
       @media print{
         body.dhr-print-landscape #portal-home,
