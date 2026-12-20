@@ -305,7 +305,10 @@
   let state;
   try { state = JSON.parse(localStorage.getItem(STORE)) || seed(); } catch { state = seed(); }
   const personnelSeed = seed().personnel;
-  state.personnel = personnelSeed.map((item) => ({...(state.personnel || []).find((saved) => saved.id === item.id), ...item}));
+  const savedPersonnel = Array.isArray(state.personnel) ? state.personnel : [];
+  const mergedSeedPersonnel = personnelSeed.map((item) => ({ ...item, ...(savedPersonnel.find((saved) => saved.id === item.id) || {}) }));
+  const extraSavedPersonnel = savedPersonnel.filter((p) => p.id && !personnelSeed.some((item) => item.id === p.id));
+  state.personnel = [...mergedSeedPersonnel, ...extraSavedPersonnel];
   state.units = [...new Set(['مدیریت', ...(state.units || [])])];
   const seedContractors = seed().subcontractors;
   const savedContractors = Array.isArray(state.subcontractors) ? state.subcontractors : [];
@@ -1042,9 +1045,9 @@
     });
     return totals;
   };
-  const buildPayrollRowFromPerson = (monthObj, rec, p, existing = null) => {
-    const pData = rec.byPerson?.[p.id] || null;
-    const sheet = buildPersonMonthlyA4Days(monthObj, pData, rec, p.id);
+  const MARRIAGE_ALLOWANCE_1405 = 5000000;
+  const CHILD_ALLOWANCE_1405 = 16625550;
+  const getPersonPayrollProfile = (p = {}) => {
     const seedDef = PAYROLL_SEED_DEFAULTS[p.name] || {
       baseSalary: 103909680,
       food: 22000000,
@@ -1054,6 +1057,37 @@
       responsibility: 0,
       hourlyRate: 1000000
     };
+    const baseSalary = p.baseSalary !== undefined && p.baseSalary !== '' ? Math.round(parseNumInput(p.baseSalary)) : seedDef.baseSalary;
+    const wageType = p.wageType === 'daily' ? 'daily' : 'hourly';
+    const rawWage = p.wageRate !== undefined && p.wageRate !== '' ? Math.round(parseNumInput(p.wageRate)) : seedDef.hourlyRate;
+    const hourlyRate = wageType === 'daily' ? Math.round(rawWage / 7.33) : rawWage;
+    const responsibility = p.responsibility !== undefined && p.responsibility !== '' ? Math.round(parseNumInput(p.responsibility)) : seedDef.responsibility;
+    const maritalStatus = p.maritalStatus || (seedDef.marriage > 0 ? 'married' : 'single');
+    const childrenCount = p.childrenCount !== undefined && p.childrenCount !== '' ? Math.max(0, Math.floor(parseNumInput(p.childrenCount))) : Math.round((seedDef.child || 0) / CHILD_ALLOWANCE_1405);
+    const food = p.food !== undefined && p.food !== '' ? Math.round(parseNumInput(p.food)) : seedDef.food;
+    const housing = p.housing !== undefined && p.housing !== '' ? Math.round(parseNumInput(p.housing)) : seedDef.housing;
+    const marriage = maritalStatus === 'married' ? MARRIAGE_ALLOWANCE_1405 : 0;
+    const child = childrenCount * CHILD_ALLOWANCE_1405;
+    return {
+      baseSalary,
+      wageType,
+      wageRate: rawWage,
+      hourlyRate,
+      responsibility,
+      maritalStatus,
+      childrenCount,
+      food,
+      housing,
+      marriage,
+      child,
+      bank: p.bank || '',
+      sheba: p.sheba || ''
+    };
+  };
+  const buildPayrollRowFromPerson = (monthObj, rec, p, existing = null) => {
+    const pData = rec.byPerson?.[p.id] || null;
+    const sheet = buildPersonMonthlyA4Days(monthObj, pData, rec, p.id);
+    const prof = getPersonPayrollProfile(p);
     const attendance = {
       workHours: round2((sheet.totalWorkMins || 0) / 60),
       overtimeHours: round2((sheet.totalOverMins || 0) / 60),
@@ -1063,20 +1097,25 @@
       lateHours: round2((sheet.totalLateMins || 0) / 60),
       leaveHours: round2((sheet.totalLeaveMins || 0) / 60)
     };
+    const profileFields = {
+      baseSalary: prof.baseSalary,
+      hourlyRate: prof.hourlyRate,
+      food: prof.food,
+      housing: prof.housing,
+      marriage: prof.marriage,
+      child: prof.child,
+      responsibility: prof.responsibility,
+      bank: prof.bank,
+      sheba: prof.sheba
+    };
     if (existing) {
-      return { ...existing, name: p.name || existing.name, ...attendance };
+      return { ...existing, name: p.name || existing.name, ...attendance, ...profileFields };
     }
     return {
       personId: p.id,
       name: p.name,
-      hourlyRate: seedDef.hourlyRate,
       ...attendance,
-      baseSalary: seedDef.baseSalary,
-      food: seedDef.food,
-      housing: seedDef.housing,
-      marriage: seedDef.marriage,
-      child: seedDef.child,
-      responsibility: seedDef.responsibility,
+      ...profileFields,
       bonus: 0,
       prevAdj: 0,
       yearEndRem: 0,
@@ -1085,8 +1124,6 @@
       otherDed: 0,
       suppIns: 0,
       prepaid: 0,
-      bank: p.bank || '',
-      sheba: p.sheba || '',
       note: ''
     };
   };
@@ -1614,7 +1651,7 @@
           </div>
           <div class="dhr-ts-mini-actions">
             <button type="button" class="dhr-ts-mini-btn" data-payroll-add>+ ردیف جدید</button>
-            <button type="button" class="dhr-ts-mini-btn" data-payroll-sync>همگام‌سازی از تایم‌شیت</button>
+            <button type="button" class="dhr-ts-mini-btn" data-payroll-sync>همگام‌سازی از تایم‌شیت و پرونده</button>
             <button type="button" class="dhr-ts-mini-btn" data-payroll-export-xlsx>خروجی اکسل (.xlsx)</button>
             <button type="button" class="dhr-ts-mini-btn is-primary" data-payroll-print>چاپ / PDF (A4 افقی)</button>
           </div>
@@ -2351,12 +2388,53 @@
   const openAllHrEvents = (opts = {}) => { const events = sortedEvents(); modal('تقویم کامل رویدادهای منابع انسانی', `<div class="dhr-calendar-full">${events.length ? events.map((record) => calendarEventMarkup(record)).join('') : '<div class="dhr-calendar-empty">رویدادی برای نمایش وجود ندارد</div>'}</div>`, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => openAllHrEvents(o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-event-id]').forEach((button) => button.addEventListener('click', () => { const event = state.hrEvents.find((item) => item.id === button.dataset.eventId); pushModalBack(); showHrEvent(event, { keepStack: true }); })); };
   const field = (name, label, value = '', type = 'text', extra = '') => `<div class="dhr-field ${extra}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(value)}"></div>`;
   const selectField = (name,label,options,selected='',extra='') => `<div class="dhr-field ${extra}"><label>${label}</label><select name="${name}">${options.map(([value,text]) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></div>`;
-  const openPerson = (record = null, defaultUnit = '', opts = {}) => modal(record ? 'ویرایش پرسنل' : 'پرسنل جدید', `<div class="dhr-form">${field('code','کد پرسنلی',record?.code || '')}${field('name','نام و نام خانوادگی',record?.name || '')}${field('phone','شماره تماس',record?.phone || '')}${field('discipline','دیسیپلین / تخصص',record?.discipline || '')}${field('position','سمت سازمانی',record?.position || '')}${selectField('unit','واحد سازمانی',state.units.map((item)=>[item,item]),record?.unit || defaultUnit || '')}${selectField('type','نوع همکاری',[['employee','کارمند'],['contractor','پیمانکار'],['consultant','مشاور']],record?.type || 'employee')}${field('started','تاریخ شروع همکاری',record?.started || TODAY,'date')}${field('ended','تاریخ پایان همکاری',record?.ended || '','date')}</div>`, (values) => { if (state.personnel.some((item) => item.code === values.code && item.id !== record?.id)) { toast('کد پرسنلی تکراری است.'); return false; } if (record) Object.assign(record, values); else state.personnel.push(Object.assign({id:uid(),active:true},values)); save(); toast('اطلاعات پرسنل ذخیره شد.'); }, 'ذخیره', { ...opts, reopen: (o) => openPerson(record ? (person(record.id) || record) : null, defaultUnit, o) });
+  const openPerson = (record = null, defaultUnit = '', opts = {}) => {
+    const prof = getPersonPayrollProfile(record || {});
+    modal(record ? 'ویرایش پرسنل و پرونده حقوقی' : 'پرسنل جدید', `<div class="dhr-form">
+      ${field('code','کد پرسنلی',record?.code || '')}
+      ${field('name','نام و نام خانوادگی',record?.name || '')}
+      ${field('phone','شماره تماس',record?.phone || '')}
+      ${field('discipline','دیسیپلین / تخصص',record?.discipline || '')}
+      ${field('position','سمت سازمانی',record?.position || '')}
+      ${selectField('unit','واحد سازمانی',state.units.map((item)=>[item,item]),record?.unit || defaultUnit || '')}
+      ${selectField('type','نوع همکاری',[['employee','کارمند'],['contractor','پیمانکار'],['consultant','مشاور']],record?.type || 'employee')}
+      ${field('started','تاریخ شروع همکاری',record?.started || TODAY,'date')}
+      ${field('ended','تاریخ پایان همکاری',record?.ended || '','date')}
+      <div class="dhr-field full" style="margin-top:6px;padding-top:10px;border-top:1px solid #e5edf2">
+        <b style="color:#1d496b;font-size:.82rem">پارامترهای حقوق و مزایا (اتصال خودکار به لیست حقوق)</b>
+      </div>
+      ${field('baseSalary','حقوق پایه ماهیانه (ریال)',fmtMoneyEdit(prof.baseSalary))}
+      ${field('responsibility','حق مسئولیت (ریال)',fmtMoneyEdit(prof.responsibility))}
+      ${selectField('wageType','نوع دستمزد',[['hourly','دستمزد ساعتی'],['daily','دستمزد روزانه (تبدیل خودکار به ساعتی)']],prof.wageType)}
+      ${field('wageRate','مبلغ دستمزد ساعتی / روزانه (ریال)',fmtMoneyEdit(prof.wageRate))}
+      ${selectField('maritalStatus','وضعیت تأهل (حق تأهل خودکار)',[['single','مجرد (۰ ریال)'],['married','متأهل (۵,۰۰۰,۰۰۰ ریال)']],prof.maritalStatus)}
+      ${field('childrenCount','تعداد فرزند (هر فرزند ۱۶,۶۲۵,۵۵۰ ریال)',String(prof.childrenCount),'number')}
+      ${field('food','بن و خواربار (ریال)',fmtMoneyEdit(prof.food))}
+      ${field('housing','حق مسکن (ریال)',fmtMoneyEdit(prof.housing))}
+      ${field('bank','نام بانک',prof.bank)}
+      ${field('sheba','شماره شبا',prof.sheba)}
+    </div>`, (values) => {
+      if (state.personnel.some((item) => item.code === values.code && item.id !== record?.id)) { toast('کد پرسنلی تکراری است.'); return false; }
+      const cleanValues = {
+        ...values,
+        baseSalary: Math.round(parseNumInput(values.baseSalary)),
+        responsibility: Math.round(parseNumInput(values.responsibility)),
+        wageRate: Math.round(parseNumInput(values.wageRate)),
+        childrenCount: Math.max(0, Math.floor(parseNumInput(values.childrenCount))),
+        food: Math.round(parseNumInput(values.food)),
+        housing: Math.round(parseNumInput(values.housing))
+      };
+      if (record) Object.assign(record, cleanValues);
+      else state.personnel.push(Object.assign({ id: uid(), active: true }, cleanValues));
+      save();
+      toast('اطلاعات پرونده و حقوق پایه ذخیره شد.');
+    }, 'ذخیره', { ...opts, reopen: (o) => openPerson(record ? (person(record.id) || record) : null, defaultUnit, o) });
+  };
   const openAttendance = (record) => modal(record ? 'اصلاح تردد' : 'ثبت دستی تردد', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,`${item.name} · ${item.code}`]),record?.personId || '')}${field('date','تاریخ',record?.date || TODAY,'date')}${field('in','ساعت ورود',record?.in || '','time')}${field('out','ساعت خروج',record?.out || '','time')}<div class="dhr-field full"><label>دلیل اصلاح / توضیح</label><textarea name="reason">${esc(record?.reason || '')}</textarea></div></div>`, (values) => { const duplicate = state.attendance.find((item) => item.personId === values.personId && item.date === values.date && item.id !== record?.id); const before = record ? {...record} : null; const next = Object.assign(record || {id:uid(),source:'manual'}, values, {status: values.in && values.out ? (duplicate ? 'duplicate' : 'normal') : 'incomplete'}); if (!record) state.attendance.push(next); if (record && values.reason) state.corrections.push({id:uid(),attendanceId:record.id,before,after:{...next},reason:values.reason,date:new Date().toISOString()}); save(); toast(record ? 'اصلاح تردد ثبت شد.' : 'تردد ثبت شد.'); });
   const openLeave = () => modal('درخواست مرخصی یا مأموریت', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,item.name]))}${selectField('type','نوع درخواست',[['مرخصی','مرخصی'],['ماموریت','ماموریت']])}${field('start','از تاریخ',TODAY,'date')}${field('end','تا تاریخ',TODAY,'date')}<div class="dhr-field full"><label>دلیل</label><textarea name="reason"></textarea></div></div>`, (values) => { state.leaves.push({id:uid(),...values,status:'pending'}); save(); toast('درخواست ثبت شد.'); });
   const openContract = (record) => modal(record ? 'ویرایش قرارداد' : 'قرارداد جدید', `<div class="dhr-form">${selectField('personId','پرسنل',state.personnel.map((item)=>[item.id,item.name]),record?.personId || '')}${field('number','شماره قرارداد',record?.number || '')}${field('start','شروع',record?.start || TODAY,'date')}${field('end','تاریخ انقضا',record?.end || '','date')}</div>`, (values) => { if (record) Object.assign(record,values); else state.contracts.push({id:uid(),...values,status:'active'}); save(); toast('قرارداد ذخیره شد.'); });
   const openTraining = (record) => modal(record ? 'ویرایش آموزش' : 'آموزش جدید', `<div class="dhr-form">${field('title','عنوان آموزش',record?.title || '')}${selectField('discipline','دیسیپلین',['Civil','Mechanical','Electrical','HSE','Planning & Project Control','QA/QC','Procurement','Project Management'].map((item)=>[item,item]),record?.discipline || 'Civil')}${selectField('level','سطح',[['introductory','مقدماتی'],['intermediate','متوسط'],['advanced','پیشرفته']],record?.level || 'introductory')}${field('kind','نوع محتوا',record?.kind || 'دوره تخصصی')}${field('source','منبع / برگزارکننده',record?.source || '')}${field('url','لینک منبع (اختیاری)',record?.url || '')}${field('published','تاریخ انتشار',record?.published || TODAY,'date')}<div class="dhr-field full"><label>توضیحات</label><textarea name="description">${esc(record?.description || '')}</textarea></div></div>`, (values) => { if (record) Object.assign(record,values); else state.trainings.push({id:uid(),...values}); save(); toast('آموزش ذخیره شد.'); });
-  const profile = (record, opts = {}) => { const relevant = state.trainings.filter((item) => item.discipline === record.discipline); const records = state.trainingRecords.filter((item) => item.personId === record.id); modal(`پروفایل ${esc(record.name)}`, `<div class="dhr-note">${esc(record.position)} · ${esc(record.unit)} · ${esc(record.discipline)}</div><h4>آموزش‌های پیشنهادی</h4>${relevant.length ? `<table class="dhr-table"><tbody>${relevant.map((item) => { const done = records.find((row)=>row.trainingId === item.id); return `<tr><td><b>${esc(item.title)}</b><br><small>دلیل پیشنهاد: مرتبط با دیسیپلین ${esc(record.discipline)} و سمت ${esc(record.position)}</small></td><td>${badge(done?.status || 'pending')}</td><td><button type="button" class="dhr-quiet" data-training-person="${record.id}" data-training-id="${item.id}">${done ? 'تغییر وضعیت' : 'ذخیره آموزش'}</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="dhr-empty">برای این دیسیپلین آموزشی ثبت نشده است.</div>'}<div style="margin-top:14px;display:flex;gap:8px"><button type="button" class="dhr-primary" data-edit-person="${record.id}">ویرایش اطلاعات</button><button type="button" class="dhr-danger" data-deactivate="${record.id}">${record.active ? 'غیرفعال‌سازی پرسنل' : 'فعال‌سازی پرسنل'}</button></div>`, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => profile(person(record.id) || record, o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-training-person]').forEach((button) => button.addEventListener('click', () => { const found = state.trainingRecords.find((row)=>row.personId === button.dataset.trainingPerson && row.trainingId === button.dataset.trainingId); if (found) found.status = found.status === 'completed' ? 'saved' : 'completed'; else state.trainingRecords.push({id:uid(),personId:button.dataset.trainingPerson,trainingId:button.dataset.trainingId,status:'saved',completed:''}); save(); profile(record, { keepStack: true }); })); dialog.querySelector('[data-edit-person]')?.addEventListener('click', () => { pushModalBack(); openPerson(record, '', { keepStack: true }); }); dialog.querySelector('[data-deactivate]')?.addEventListener('click', () => { record.active = !record.active; save(); if (modalStack.length) goModalBack(); else dialog.close(); renderPage(); toast('وضعیت پرسنل به‌روزرسانی شد.'); }); };
+  const profile = (record, opts = {}) => { const prof = getPersonPayrollProfile(record); const relevant = state.trainings.filter((item) => item.discipline === record.discipline); const records = state.trainingRecords.filter((item) => item.personId === record.id); modal(`پروفایل ${esc(record.name)}`, `<div class="dhr-note">${esc(record.position)} · ${esc(record.unit)} · ${esc(record.discipline)}</div><div class="dhr-note" style="background:#f9fbfd;border:1px solid #e1eaf0;line-height:1.9"><b>اطلاعات حقوقی پرونده:</b> حقوق پایه <b>${fmtMoneyFa(prof.baseSalary)}</b> ریال · نرخ ${prof.wageType === 'daily' ? 'روزانه' : 'ساعتی'} <b>${fmtMoneyFa(prof.wageRate)}</b> ریال${prof.wageType === 'daily' ? ` (معادل ساعتی ${fmtMoneyFa(prof.hourlyRate)})` : ''} · حق مسئولیت <b>${fmtMoneyFa(prof.responsibility)}</b> ریال · ${prof.maritalStatus === 'married' ? `متأهل (حق تأهل ${fmtMoneyFa(prof.marriage)})` : 'مجرد'} · ${fa.format(prof.childrenCount)} فرزند (حق اولاد <b>${fmtMoneyFa(prof.child)}</b> ریال)</div><h4>آموزش‌های پیشنهادی</h4>${relevant.length ? `<table class="dhr-table"><tbody>${relevant.map((item) => { const done = records.find((row)=>row.trainingId === item.id); return `<tr><td><b>${esc(item.title)}</b><br><small>دلیل پیشنهاد: مرتبط با دیسیپلین ${esc(record.discipline)} و سمت ${esc(record.position)}</small></td><td>${badge(done?.status || 'pending')}</td><td><button type="button" class="dhr-quiet" data-training-person="${record.id}" data-training-id="${item.id}">${done ? 'تغییر وضعیت' : 'ذخیره آموزش'}</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="dhr-empty">برای این دیسیپلین آموزشی ثبت نشده است.</div>'}<div style="margin-top:14px;display:flex;gap:8px"><button type="button" class="dhr-primary" data-edit-person="${record.id}">ویرایش اطلاعات و حقوق پایه</button><button type="button" class="dhr-danger" data-deactivate="${record.id}">${record.active ? 'غیرفعال‌سازی پرسنل' : 'فعال‌سازی پرسنل'}</button></div>`, () => true, 'بستن', { ...opts, hideCancel: true, reopen: (o) => profile(person(record.id) || record, o) }); const dialog = document.querySelector('#dhr-modal'); dialog.querySelectorAll('[data-training-person]').forEach((button) => button.addEventListener('click', () => { const found = state.trainingRecords.find((row)=>row.personId === button.dataset.trainingPerson && row.trainingId === button.dataset.trainingId); if (found) found.status = found.status === 'completed' ? 'saved' : 'completed'; else state.trainingRecords.push({id:uid(),personId:button.dataset.trainingPerson,trainingId:button.dataset.trainingId,status:'saved',completed:''}); save(); profile(record, { keepStack: true }); })); dialog.querySelector('[data-edit-person]')?.addEventListener('click', () => { pushModalBack(); openPerson(record, '', { keepStack: true }); }); dialog.querySelector('[data-deactivate]')?.addEventListener('click', () => { record.active = !record.active; save(); if (modalStack.length) goModalBack(); else dialog.close(); renderPage(); toast('وضعیت پرسنل به‌روزرسانی شد.'); }); };
   const openPersonDocument = (record, category, opts = {}) => { const labels = {personnel:'مدارک پرسنلی',contract:'قرارداد',other:'سایر اسناد مربوطه'}; const docs = state.personnelDocuments.filter((item) => item.personId === record.id && item.category === category); modal(`${labels[category]} · ${record.name}`, `<div class="dhr-note">فایل انتخاب‌شده در نسخه دمو به‌صورت نام و مشخصات فایل در مرورگر ذخیره می‌شود.</div><div class="dhr-form"><div class="dhr-field full"><label>انتخاب فایل</label><input name="file" type="file" required></div><div class="dhr-field full"><label>توضیح (اختیاری)</label><textarea name="note" placeholder="مثلاً تصویر قرارداد امضاشده یا کارت ملی"></textarea></div></div>${docs.length ? `<div class="dhr-note" style="margin-top:14px"><b>فایل‌های ثبت‌شده</b><br>${docs.map((item) => `• ${esc(item.name)}${item.note ? ` · ${esc(item.note)}` : ''}`).join('<br>')}</div>` : '<div class="dhr-note" style="margin-top:14px">هنوز فایلی در این دسته ثبت نشده است.</div>'}`, (values, form) => { const file = form.querySelector('[name="file"]').files[0]; if (!file) { toast('یک فایل انتخاب کنید.'); return false; } state.personnelDocuments.push({id:uid(),personId:record.id,category,name:file.name,size:file.size,note:values.note || '',savedAt:new Date().toISOString()}); save(); toast('فایل در داده‌های دمو ثبت شد.'); }, 'ثبت فایل', { ...opts, reopen: (o) => openPersonDocument(person(record.id) || record, category, o) }); };
   const bind = (root, modalMode = false) => {
     const calendarCard = root.querySelector('.dhr-tile-contractors');
