@@ -322,6 +322,7 @@
   state.contractorDocuments = state.contractorDocuments || [];
   state.personnelDocuments = state.personnelDocuments || [];
   state.monthlyTimesheets = state.monthlyTimesheets || {};
+  state.monthlyPayrolls = state.monthlyPayrolls || {};
   state.hrEvents = state.hrEvents || seed().hrEvents;
   const save = () => localStorage.setItem(STORE, JSON.stringify(state));
   const person = (id) => state.personnel.find((item) => item.id === id);
@@ -334,6 +335,7 @@
   const selectedTimesheetMonth = { value: '' };
   const selectedTimesheetPerson = { value: '' };
   const selectedTimesheetFileId = { value: '' };
+  const selectedPayrollMonth = { value: '' };
   const timesheetEditMode = { value: false };
   const workspace = { operations: 'attendance', records: 'contracts' };
 
@@ -651,10 +653,13 @@
     const hasMonthExcel = (rec.files || []).length > 0 || Boolean(pData);
     let recordedDays = 0;
     let explicitAbsentDays = 0;
+    let missionDaysCount = 0;
     let totalWorkMins = 0;
     let totalLateMins = 0;
     let totalOverMins = 0;
     let totalHolidayNightMins = 0;
+    let totalHolidayMins = 0;
+    let totalNightMins = 0;
     let totalLeaveMins = 0;
     const days = [];
     for (let d = 1; d <= totalDays; d++) {
@@ -736,7 +741,12 @@
       } else if (!isHoliday && nightWorkMins > 0) {
         holidayNightStr = formatHoursPad(nightWorkMins);
       }
-      if (holidayNightStr) totalHolidayNightMins += parseDurationToMins(holidayNightStr);
+      if (holidayNightStr) {
+        const hnMins = parseDurationToMins(holidayNightStr);
+        totalHolidayNightMins += hnMins;
+        if (isHoliday) totalHolidayMins += hnMins;
+        else totalNightMins += hnMins;
+      }
 
       let leaveStr = '';
       let leaveMinsForDay = 0;
@@ -756,6 +766,7 @@
       const baseNote = raw?.notes?.length ? raw.notes.join(' · ') : '';
       const noteStr = ov.note !== undefined ? ov.note : (baseNote || holidayTitle || '');
       if (/غیبت/.test(leaveStr) || /غیبت/.test(noteStr)) explicitAbsentDays++;
+      if (/مأموریت|ماموریت/.test(leaveStr) || /مأموریت|ماموریت/.test(noteStr)) missionDaysCount++;
 
       days.push({
         dayNum: d,
@@ -788,6 +799,13 @@
       recordedDays,
       insuranceDays: Math.max(0, totalDays - explicitAbsentDays),
       hasEdits: Object.keys(personEdits).length > 0,
+      totalWorkMins,
+      totalLateMins,
+      totalOverMins,
+      totalHolidayMins,
+      totalNightMins,
+      totalLeaveMins,
+      missionDaysCount,
       totalWorkFormatted: totalWorkMins > 0 ? formatHoursPad(totalWorkMins) : '',
       totalLateFormatted: totalLateMins > 0 ? formatHoursPad(totalLateMins) : '',
       totalOverFormatted: totalOverMins > 0 ? formatHoursPad(totalOverMins) : '',
@@ -941,9 +959,557 @@
       </div>
     `;
   };
+  const PAYROLL_SEED_DEFAULTS = {
+    'احمدرضا محمدامری': { baseSalary: 103909680, food: 22000000, housing: 30000000, marriage: 5000000, child: 16625550, responsibility: 80000000, hourlyRate: 1500000 },
+    'اشکان تقی‌زاده': { baseSalary: 103909680, food: 22000000, housing: 30000000, marriage: 5000000, child: 0, responsibility: 65000000, hourlyRate: 1400000 },
+    'محسن سپه‌وند': { baseSalary: 103909680, food: 22000000, housing: 30000000, marriage: 0, child: 0, responsibility: 50000000, hourlyRate: 1250000 },
+    'فرگل دانش': { baseSalary: 103909680, food: 22000000, housing: 30000000, marriage: 0, child: 0, responsibility: 60000000, hourlyRate: 1350000 },
+    'عرفان افشار': { baseSalary: 103909680, food: 22000000, housing: 30000000, marriage: 0, child: 0, responsibility: 35000000, hourlyRate: 1100000 },
+    'رضا افشار': { baseSalary: 103909680, food: 22000000, housing: 30000000, marriage: 5000000, child: 16625550, responsibility: 45000000, hourlyRate: 1200000 },
+    'احسان شاهین‌زاده': { baseSalary: 103909680, food: 22000000, housing: 30000000, marriage: 0, child: 0, responsibility: 40000000, hourlyRate: 1150000 }
+  };
+  const parseNumInput = (val) => {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+    const latin = String(val ?? '')
+      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[,٬\sریالتومان]/g, '')
+      .replace(/٫/g, '.');
+    const n = Number(latin);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const fmtMoneyFa = (n) => toFaDigits(Math.round(Number(n) || 0).toLocaleString('en-US'));
+  const fmtMoneyEdit = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmtHoursEdit = (n) => {
+    const v = round2(n);
+    return Number.isInteger(v) ? String(v) : String(v);
+  };
+  const computePayrollRow = (row) => {
+    const baseSalary = parseNumInput(row.baseSalary);
+    const hourlyRate = parseNumInput(row.hourlyRate);
+    const workDays = parseNumInput(row.workDays);
+    const overtimeHours = parseNumInput(row.overtimeHours);
+    const holidayHours = parseNumInput(row.holidayHours);
+    const nightHours = parseNumInput(row.nightHours);
+    const missionDays = parseNumInput(row.missionDays);
+    const lateHours = parseNumInput(row.lateHours);
+    const food = parseNumInput(row.food);
+    const housing = parseNumInput(row.housing);
+    const marriage = parseNumInput(row.marriage);
+    const child = parseNumInput(row.child);
+    const responsibility = parseNumInput(row.responsibility);
+    const bonus = parseNumInput(row.bonus);
+    const prevAdj = parseNumInput(row.prevAdj);
+    const yearEndRem = parseNumInput(row.yearEndRem);
+    const loan = parseNumInput(row.loan);
+    const advance = parseNumInput(row.advance);
+    const otherDed = parseNumInput(row.otherDed);
+    const suppIns = parseNumInput(row.suppIns);
+    const prepaid = parseNumInput(row.prepaid);
+
+    const missionPay = Math.round((baseSalary / 30) * missionDays);
+    const overtimePay = Math.round(hourlyRate * 1.4 * overtimeHours);
+    const holidayPay = Math.round(hourlyRate * 1.96 * holidayHours);
+    const nightPay = Math.round(hourlyRate * 1.96 * nightHours);
+    const grossPay = Math.round(
+      (baseSalary / 30) * workDays +
+      food + housing + marriage + child + responsibility +
+      missionPay + overtimePay + holidayPay + nightPay +
+      bonus + prevAdj + yearEndRem
+    );
+    const lateDed = Math.round(hourlyRate * lateHours);
+    const totalDeductions = Math.round(lateDed + loan + advance + otherDed + suppIns + prepaid);
+    const netPay = Math.round(grossPay - totalDeductions);
+    return { missionPay, overtimePay, holidayPay, nightPay, grossPay, lateDed, totalDeductions, netPay };
+  };
+  const computePayrollTotals = (rows) => {
+    const keys = [
+      'workHours', 'hourlyRate', 'workDays', 'overtimeHours', 'holidayHours', 'nightHours',
+      'missionDays', 'lateHours', 'leaveHours', 'baseSalary', 'food', 'housing',
+      'marriage', 'child', 'responsibility', 'missionPay', 'overtimePay', 'holidayPay',
+      'nightPay', 'bonus', 'prevAdj', 'yearEndRem', 'grossPay', 'lateDed',
+      'loan', 'advance', 'otherDed', 'suppIns', 'prepaid', 'totalDeductions', 'netPay'
+    ];
+    const totals = Object.fromEntries(keys.map((k) => [k, 0]));
+    rows.forEach((row) => {
+      const calc = computePayrollRow(row);
+      const merged = { ...row, ...calc };
+      keys.forEach((k) => { totals[k] += parseNumInput(merged[k]); });
+    });
+    return totals;
+  };
+  const buildPayrollRowFromPerson = (monthObj, rec, p, existing = null) => {
+    const pData = rec.byPerson?.[p.id] || null;
+    const sheet = buildPersonMonthlyA4Days(monthObj, pData, rec, p.id);
+    const seedDef = PAYROLL_SEED_DEFAULTS[p.name] || {
+      baseSalary: 103909680,
+      food: 22000000,
+      housing: 30000000,
+      marriage: 0,
+      child: 0,
+      responsibility: 0,
+      hourlyRate: 1000000
+    };
+    const attendance = {
+      workHours: round2((sheet.totalWorkMins || 0) / 60),
+      workDays: sheet.recordedDays > 0 ? sheet.insuranceDays : 0,
+      overtimeHours: round2((sheet.totalOverMins || 0) / 60),
+      holidayHours: round2((sheet.totalHolidayMins || 0) / 60),
+      nightHours: round2((sheet.totalNightMins || 0) / 60),
+      missionDays: sheet.missionDaysCount || 0,
+      lateHours: round2((sheet.totalLateMins || 0) / 60),
+      leaveHours: round2((sheet.totalLeaveMins || 0) / 60)
+    };
+    if (existing) {
+      return { ...existing, name: p.name || existing.name, ...attendance };
+    }
+    return {
+      personId: p.id,
+      name: p.name,
+      hourlyRate: seedDef.hourlyRate,
+      ...attendance,
+      baseSalary: seedDef.baseSalary,
+      food: seedDef.food,
+      housing: seedDef.housing,
+      marriage: seedDef.marriage,
+      child: seedDef.child,
+      responsibility: seedDef.responsibility,
+      bonus: 0,
+      prevAdj: 0,
+      yearEndRem: 0,
+      loan: 0,
+      advance: 0,
+      otherDed: 0,
+      suppIns: 0,
+      prepaid: 0,
+      bank: p.bank || '',
+      sheba: p.sheba || '',
+      note: ''
+    };
+  };
+  const ensureMonthPayroll = (monthKey, syncAttendance = false) => {
+    const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
+    if (!monthObj) return [];
+    const rec = getMonthRecord(monthKey);
+    const allPeople = [...state.personnel, ...(rec.extraPeople || [])];
+    const saved = state.monthlyPayrolls[monthKey];
+    if (!Array.isArray(saved) || !saved.length) {
+      const created = allPeople.map((p) => buildPayrollRowFromPerson(monthObj, rec, p, null));
+      state.monthlyPayrolls[monthKey] = created;
+      save();
+      return created;
+    }
+    if (!syncAttendance) return saved;
+    const byId = new Map(saved.map((r) => [r.personId, r]));
+    const next = allPeople.map((p) => buildPayrollRowFromPerson(monthObj, rec, p, byId.get(p.id) || null));
+    saved.forEach((r) => {
+      if (r.personId && !allPeople.some((p) => p.id === r.personId)) next.push(r);
+    });
+    state.monthlyPayrolls[monthKey] = next;
+    save();
+    return next;
+  };
+  const exportPayrollXlsx = (monthObj, rows) => {
+    const xmlEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const colName = (idx) => {
+      let n = idx + 1;
+      let s = '';
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    };
+    const headers = [
+      'ردیف', 'نام و نام خانوادگی', 'ساعت کارکرد', 'نرخ حقوق', 'روز کارکرد',
+      'ساعت اضافه‌کاری', 'ساعت تعطیل‌کاری', 'ساعت شب‌کاری', 'روز مأموریت', 'ساعت تأخیر', 'ساعت مرخصی',
+      'حقوق پایه ۱۴۰۵', 'بن و خواربار', 'حق مسکن', 'حق تأهل', 'حق اولاد', 'حق مسئولیت',
+      'حق مأموریت', 'مبلغ اضافه‌کاری', 'مبلغ تعطیل‌کاری', 'مبلغ شب‌کاری',
+      'پاداش', 'تعدیل ماه قبل', 'تتمه', 'مجموع حقوق دریافتی',
+      'کسر تأخیر/غیبت', 'وام دریافتی', 'مساعده', 'سایر کسورات', 'بیمه تکمیلی', 'علی‌الحساب',
+      'مجموع کسورات', 'مانده / خالص پرداختی', 'بانک / شبا / توضیحات'
+    ];
+    const sheetRows = [];
+    const strCell = (ref, val, styleIdx = 1) => `<c r="${ref}" t="inlineStr" s="${styleIdx}"><is><t>${xmlEsc(val)}</t></is></c>`;
+    const numCell = (ref, val, styleIdx = 2) => `<c r="${ref}" s="${styleIdx}"><v>${Number(val) || 0}</v></c>`;
+    const fmlCell = (ref, formula, cached, styleIdx = 2) => `<c r="${ref}" s="${styleIdx}"><f>${xmlEsc(formula)}</f><v>${Number(cached) || 0}</v></c>`;
+
+    sheetRows.push(`<row r="1">${strCell('A1', `لیست حقوق و دستمزد ${monthObj.label} - شرکت سمندیس / پروژه دارایی`, 3)}</row>`);
+    sheetRows.push(`<row r="2">${headers.map((h, i) => strCell(`${colName(i)}2`, h, 3)).join('')}</row>`);
+
+    const firstDataRow = 3;
+    rows.forEach((row, idx) => {
+      const r = firstDataRow + idx;
+      const calc = computePayrollRow(row);
+      const bankNote = [row.bank, row.sheba, row.note].filter(Boolean).join(' · ');
+      const cells = [
+        numCell(`A${r}`, idx + 1, 1),
+        strCell(`B${r}`, row.name || '', 1),
+        numCell(`C${r}`, parseNumInput(row.workHours), 4),
+        numCell(`D${r}`, parseNumInput(row.hourlyRate), 2),
+        numCell(`E${r}`, parseNumInput(row.workDays), 4),
+        numCell(`F${r}`, parseNumInput(row.overtimeHours), 4),
+        numCell(`G${r}`, parseNumInput(row.holidayHours), 4),
+        numCell(`H${r}`, parseNumInput(row.nightHours), 4),
+        numCell(`I${r}`, parseNumInput(row.missionDays), 4),
+        numCell(`J${r}`, parseNumInput(row.lateHours), 4),
+        numCell(`K${r}`, parseNumInput(row.leaveHours), 4),
+        numCell(`L${r}`, parseNumInput(row.baseSalary), 2),
+        numCell(`M${r}`, parseNumInput(row.food), 2),
+        numCell(`N${r}`, parseNumInput(row.housing), 2),
+        numCell(`O${r}`, parseNumInput(row.marriage), 2),
+        numCell(`P${r}`, parseNumInput(row.child), 2),
+        numCell(`Q${r}`, parseNumInput(row.responsibility), 2),
+        fmlCell(`R${r}`, `ROUND((L${r}/30)*I${r},0)`, calc.missionPay, 2),
+        fmlCell(`S${r}`, `ROUND(D${r}*1.4*F${r},0)`, calc.overtimePay, 2),
+        fmlCell(`T${r}`, `ROUND(D${r}*1.96*G${r},0)`, calc.holidayPay, 2),
+        fmlCell(`U${r}`, `ROUND(D${r}*1.96*H${r},0)`, calc.nightPay, 2),
+        numCell(`V${r}`, parseNumInput(row.bonus), 2),
+        numCell(`W${r}`, parseNumInput(row.prevAdj), 2),
+        numCell(`X${r}`, parseNumInput(row.yearEndRem), 2),
+        fmlCell(`Y${r}`, `ROUND((L${r}/30)*E${r}+M${r}+N${r}+O${r}+P${r}+Q${r}+R${r}+S${r}+T${r}+U${r}+V${r}+W${r}+X${r},0)`, calc.grossPay, 3),
+        fmlCell(`Z${r}`, `ROUND(D${r}*J${r},0)`, calc.lateDed, 2),
+        numCell(`AA${r}`, parseNumInput(row.loan), 2),
+        numCell(`AB${r}`, parseNumInput(row.advance), 2),
+        numCell(`AC${r}`, parseNumInput(row.otherDed), 2),
+        numCell(`AD${r}`, parseNumInput(row.suppIns), 2),
+        numCell(`AE${r}`, parseNumInput(row.prepaid), 2),
+        fmlCell(`AF${r}`, `Z${r}+AA${r}+AB${r}+AC${r}+AD${r}+AE${r}`, calc.totalDeductions, 3),
+        fmlCell(`AG${r}`, `Y${r}-AF${r}`, calc.netPay, 3),
+        strCell(`AH${r}`, bankNote, 1)
+      ];
+      sheetRows.push(`<row r="${r}">${cells.join('')}</row>`);
+    });
+
+    const lastDataRow = firstDataRow + Math.max(0, rows.length - 1);
+    const totalRowIdx = firstDataRow + rows.length;
+    const totals = computePayrollTotals(rows);
+    const sumFields = [
+      null, null, 'workHours', 'hourlyRate', 'workDays', 'overtimeHours', 'holidayHours', 'nightHours',
+      'missionDays', 'lateHours', 'leaveHours', 'baseSalary', 'food', 'housing', 'marriage', 'child',
+      'responsibility', 'missionPay', 'overtimePay', 'holidayPay', 'nightPay', 'bonus', 'prevAdj',
+      'yearEndRem', 'grossPay', 'lateDed', 'loan', 'advance', 'otherDed', 'suppIns', 'prepaid',
+      'totalDeductions', 'netPay', null
+    ];
+    const totalCells = sumFields.map((fk, idx) => {
+      const c = colName(idx);
+      if (idx === 0) return strCell(`${c}${totalRowIdx}`, 'جمع کل', 3);
+      if (!fk) return strCell(`${c}${totalRowIdx}`, '', 3);
+      const isDec = idx >= 2 && idx <= 10 && idx !== 3;
+      const formula = rows.length ? `SUM(${c}${firstDataRow}:${c}${lastDataRow})` : '0';
+      return fmlCell(`${c}${totalRowIdx}`, formula, totals[fk], isDec ? 4 : 3);
+    });
+    sheetRows.push(`<row r="${totalRowIdx}">${totalCells.join('')}</row>`);
+
+    const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews>
+  <sheetData>${sheetRows.join('')}</sheetData>
+</worksheet>`;
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>
+  <fonts count="2">
+    <font><sz val="10"/><name val="Tahoma"/></font>
+    <font><b/><sz val="10"/><name val="Tahoma"/></font>
+  </fonts>
+  <fills count="3">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE9F1F6"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border><left style="thin"><color rgb="FFCBD8E2"/></left><right style="thin"><color rgb="FFCBD8E2"/></right><top style="thin"><color rgb="FFCBD8E2"/></top><bottom style="thin"><color rgb="FFCBD8E2"/></bottom><diagonal/></border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="5">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+    <xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+  </cellXfs>
+</styleSheet>`;
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="لیست حقوق" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+    const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+    const enc = new TextEncoder();
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[i] = c >>> 0;
+    }
+    const crc32 = (u8) => {
+      let c = 0xffffffff;
+      for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const zipFiles = [
+      { name: '[Content_Types].xml', data: enc.encode(contentTypesXml) },
+      { name: '_rels/.rels', data: enc.encode(rootRelsXml) },
+      { name: 'xl/workbook.xml', data: enc.encode(workbookXml) },
+      { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(wbRelsXml) },
+      { name: 'xl/styles.xml', data: enc.encode(stylesXml) },
+      { name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheetXml) }
+    ];
+    const localParts = [];
+    const cdParts = [];
+    let offset = 0;
+    zipFiles.forEach((f) => {
+      const nameBytes = enc.encode(f.name);
+      const crc = crc32(f.data);
+      const lf = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(lf.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, f.data.length, true);
+      lv.setUint32(22, f.data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lf.set(nameBytes, 30);
+      localParts.push(lf, f.data);
+
+      const cd = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, f.data.length, true);
+      cv.setUint32(24, f.data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      cd.set(nameBytes, 46);
+      cdParts.push(cd);
+      offset += lf.length + f.data.length;
+    });
+    const cdSize = cdParts.reduce((a, b) => a + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, zipFiles.length, true);
+    ev.setUint16(10, zipFiles.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+
+    const blob = new Blob([...localParts, ...cdParts, eocd], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `لیست_حقوق_${monthObj.key}.xlsx`;
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('فایل اکسل فرموله‌دار با موفقیت دانلود شد.');
+  };
+  const renderTimesheetPayrollInner = (monthKey) => {
+    const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
+    if (!monthObj) return renderTimesheetMonthInner(monthKey);
+    const rows = ensureMonthPayroll(monthKey, false);
+    const totals = computePayrollTotals(rows);
+    const monthTitleOnly = PERSIAN_MONTHS[monthObj.month - 1] || '';
+    const yearFaOnly = toFaDigits(monthObj.year);
+    const samandisLogoSrc = document.querySelector('.samandis-logo')?.getAttribute('src') || '';
+
+    const numInput = (idx, field, val, isHours = false, extraClass = '') => {
+      const displayVal = isHours ? fmtHoursEdit(val) : fmtMoneyEdit(val);
+      const printText = isHours ? toFaDigits(fmtHoursEdit(val)) : fmtMoneyFa(val);
+      return `<div class="dhr-pr-cell ${extraClass}"><input type="text" inputmode="decimal" dir="ltr" class="dhr-pr-input" data-payroll-row="${idx}" data-payroll-field="${field}" data-payroll-kind="${isHours ? 'hours' : 'money'}" value="${esc(displayVal)}"><span class="dhr-pr-print">${esc(printText)}</span></div>`;
+    };
+    const textInput = (idx, field, val, placeholder = '—') => `<div class="dhr-pr-cell"><input type="text" class="dhr-pr-input is-text" placeholder="${esc(placeholder)}" data-payroll-row="${idx}" data-payroll-field="${field}" data-payroll-kind="text" value="${esc(val || '')}"><span class="dhr-pr-print">${esc(val || '—')}</span></div>`;
+
+    const bodyRows = rows.map((row, idx) => {
+      const calc = computePayrollRow(row);
+      return `
+        <tr data-pr-tr="${idx}">
+          <td class="dhr-pr-sticky-idx">${fa.format(idx + 1)}<button type="button" class="dhr-pr-del-row dhr-no-print" data-payroll-del="${idx}" title="حذف ردیف">×</button></td>
+          <td class="dhr-pr-sticky-name">${textInput(idx, 'name', row.name, 'نام و نام خانوادگی')}</td>
+          <td>${numInput(idx, 'workHours', row.workHours, true)}</td>
+          <td>${numInput(idx, 'hourlyRate', row.hourlyRate, false)}</td>
+          <td>${numInput(idx, 'workDays', row.workDays, true)}</td>
+          <td>${numInput(idx, 'overtimeHours', row.overtimeHours, true)}</td>
+          <td>${numInput(idx, 'holidayHours', row.holidayHours, true)}</td>
+          <td>${numInput(idx, 'nightHours', row.nightHours, true)}</td>
+          <td>${numInput(idx, 'missionDays', row.missionDays, true)}</td>
+          <td>${numInput(idx, 'lateHours', row.lateHours, true)}</td>
+          <td>${numInput(idx, 'leaveHours', row.leaveHours, true)}</td>
+          <td>${numInput(idx, 'baseSalary', row.baseSalary, false)}</td>
+          <td>${numInput(idx, 'food', row.food, false)}</td>
+          <td>${numInput(idx, 'housing', row.housing, false)}</td>
+          <td>${numInput(idx, 'marriage', row.marriage, false)}</td>
+          <td>${numInput(idx, 'child', row.child, false)}</td>
+          <td>${numInput(idx, 'responsibility', row.responsibility, false, 'is-highlight')}</td>
+          <td class="dhr-pr-calc" data-payroll-calc="missionPay">${fmtMoneyFa(calc.missionPay)}</td>
+          <td class="dhr-pr-calc" data-payroll-calc="overtimePay">${fmtMoneyFa(calc.overtimePay)}</td>
+          <td class="dhr-pr-calc" data-payroll-calc="holidayPay">${fmtMoneyFa(calc.holidayPay)}</td>
+          <td class="dhr-pr-calc" data-payroll-calc="nightPay">${fmtMoneyFa(calc.nightPay)}</td>
+          <td>${numInput(idx, 'bonus', row.bonus, false)}</td>
+          <td>${numInput(idx, 'prevAdj', row.prevAdj, false)}</td>
+          <td>${numInput(idx, 'yearEndRem', row.yearEndRem, false)}</td>
+          <td class="dhr-pr-calc is-gross" data-payroll-calc="grossPay">${fmtMoneyFa(calc.grossPay)}</td>
+          <td class="dhr-pr-calc is-ded" data-payroll-calc="lateDed">${fmtMoneyFa(calc.lateDed)}</td>
+          <td>${numInput(idx, 'loan', row.loan, false)}</td>
+          <td>${numInput(idx, 'advance', row.advance, false)}</td>
+          <td>${numInput(idx, 'otherDed', row.otherDed, false)}</td>
+          <td>${numInput(idx, 'suppIns', row.suppIns, false)}</td>
+          <td>${numInput(idx, 'prepaid', row.prepaid, false)}</td>
+          <td class="dhr-pr-calc is-ded-total" data-payroll-calc="totalDeductions">${fmtMoneyFa(calc.totalDeductions)}</td>
+          <td class="dhr-pr-calc is-net" data-payroll-calc="netPay">${fmtMoneyFa(calc.netPay)}</td>
+          <td>${textInput(idx, 'note', row.note, 'توضیح / شبا')}</td>
+        </tr>
+      `;
+    }).join('');
+
+    return `
+      <div class="dhr-timesheet-inner">
+        <div class="dhr-ts-mini-bar is-wide dhr-no-print">
+          <div class="dhr-ts-mini-right">
+            <button type="button" class="dhr-ts-mini-btn" data-action="back-timesheet-people">→ بازگشت</button>
+            <b>لیست حقوق ${esc(monthObj.label)}</b>
+            <em>${fa.format(rows.length)} نفر · جمع خالص: <strong data-payroll-summary-net>${fmtMoneyFa(totals.netPay)}</strong> ریال</em>
+          </div>
+          <div class="dhr-ts-mini-actions">
+            <button type="button" class="dhr-ts-mini-btn" data-payroll-add>+ ردیف جدید</button>
+            <button type="button" class="dhr-ts-mini-btn" data-payroll-sync>همگام‌سازی از تایم‌شیت</button>
+            <button type="button" class="dhr-ts-mini-btn" data-payroll-export-xlsx>خروجی اکسل (.xlsx)</button>
+            <button type="button" class="dhr-ts-mini-btn is-primary" data-payroll-print>چاپ / PDF (A4 افقی)</button>
+          </div>
+        </div>
+        <div class="dhr-payroll-stage">
+          <article class="dhr-payroll-sheet">
+            <header class="dhr-a4-header dhr-payroll-header">
+              <div class="dhr-a4-org-title">شرکت سمندیس / پروژه دارایی</div>
+              <div class="dhr-a4-title-center">
+                <h1>لیست حقوق و دستمزد کارکنان کارگاه دارایی · ${esc(monthTitleOnly)} ماه ${yearFaOnly}</h1>
+                <div class="dhr-a4-person-sub">محاسبه خودکار بر اساس تایم‌شیت ماهانه (مبالغ به ریال)</div>
+              </div>
+              <div class="dhr-a4-logo-wrap">${samandisLogoSrc ? `<img class="dhr-a4-logo" src="${esc(samandisLogoSrc)}" alt="نشان سمندیس">` : ''}</div>
+            </header>
+            <div class="dhr-payroll-table-wrap">
+              <table class="dhr-payroll-table">
+                <thead>
+                  <tr class="dhr-pr-group-row">
+                    <th colspan="11" class="is-grp-base">اطلاعات پایه و کارکرد (از تایم‌شیت)</th>
+                    <th colspan="14" class="is-grp-earn">حقوق و مزایا (ریال)</th>
+                    <th colspan="9" class="is-grp-ded">کسورات، خالص پرداختی و توضیحات (ریال)</th>
+                  </tr>
+                  <tr class="dhr-pr-col-row">
+                    <th class="dhr-pr-sticky-idx">ردیف</th>
+                    <th class="dhr-pr-sticky-name">نام و نام خانوادگی</th>
+                    <th>ساعت کارکرد</th>
+                    <th>نرخ حقوق</th>
+                    <th>روز کارکرد</th>
+                    <th>اضافه‌کاری</th>
+                    <th>تعطیل‌کاری</th>
+                    <th>شب‌کاری</th>
+                    <th>مأموریت (روز)</th>
+                    <th>تأخیر</th>
+                    <th>مرخصی</th>
+                    <th>حقوق پایه</th>
+                    <th>بن و خواربار</th>
+                    <th>حق مسکن</th>
+                    <th>حق تأهل</th>
+                    <th>حق اولاد</th>
+                    <th>حق مسئولیت</th>
+                    <th>حق مأموریت</th>
+                    <th>مبلغ اضافه‌کاری</th>
+                    <th>مبلغ تعطیل‌کاری</th>
+                    <th>مبلغ شب‌کاری</th>
+                    <th>پاداش</th>
+                    <th>تعدیل ماه قبل</th>
+                    <th>تتمه</th>
+                    <th>مجموع حقوق دریافتی</th>
+                    <th>کسر تأخیر</th>
+                    <th>وام</th>
+                    <th>مساعده</th>
+                    <th>سایر کسورات</th>
+                    <th>بیمه تکمیلی</th>
+                    <th>علی‌الحساب</th>
+                    <th>مجموع کسورات</th>
+                    <th>مانده / خالص پرداختی</th>
+                    <th>توضیحات</th>
+                  </tr>
+                </thead>
+                <tbody>${bodyRows}</tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="2" class="dhr-pr-sticky-idx"><b>جمع کل</b></td>
+                    <td data-payroll-total="workHours">${toFaDigits(fmtHoursEdit(totals.workHours))}</td>
+                    <td data-payroll-total="hourlyRate">${fmtMoneyFa(totals.hourlyRate)}</td>
+                    <td data-payroll-total="workDays">${toFaDigits(fmtHoursEdit(totals.workDays))}</td>
+                    <td data-payroll-total="overtimeHours">${toFaDigits(fmtHoursEdit(totals.overtimeHours))}</td>
+                    <td data-payroll-total="holidayHours">${toFaDigits(fmtHoursEdit(totals.holidayHours))}</td>
+                    <td data-payroll-total="nightHours">${toFaDigits(fmtHoursEdit(totals.nightHours))}</td>
+                    <td data-payroll-total="missionDays">${toFaDigits(fmtHoursEdit(totals.missionDays))}</td>
+                    <td data-payroll-total="lateHours">${toFaDigits(fmtHoursEdit(totals.lateHours))}</td>
+                    <td data-payroll-total="leaveHours">${toFaDigits(fmtHoursEdit(totals.leaveHours))}</td>
+                    <td data-payroll-total="baseSalary">${fmtMoneyFa(totals.baseSalary)}</td>
+                    <td data-payroll-total="food">${fmtMoneyFa(totals.food)}</td>
+                    <td data-payroll-total="housing">${fmtMoneyFa(totals.housing)}</td>
+                    <td data-payroll-total="marriage">${fmtMoneyFa(totals.marriage)}</td>
+                    <td data-payroll-total="child">${fmtMoneyFa(totals.child)}</td>
+                    <td data-payroll-total="responsibility">${fmtMoneyFa(totals.responsibility)}</td>
+                    <td data-payroll-total="missionPay">${fmtMoneyFa(totals.missionPay)}</td>
+                    <td data-payroll-total="overtimePay">${fmtMoneyFa(totals.overtimePay)}</td>
+                    <td data-payroll-total="holidayPay">${fmtMoneyFa(totals.holidayPay)}</td>
+                    <td data-payroll-total="nightPay">${fmtMoneyFa(totals.nightPay)}</td>
+                    <td data-payroll-total="bonus">${fmtMoneyFa(totals.bonus)}</td>
+                    <td data-payroll-total="prevAdj">${fmtMoneyFa(totals.prevAdj)}</td>
+                    <td data-payroll-total="yearEndRem">${fmtMoneyFa(totals.yearEndRem)}</td>
+                    <td class="is-gross" data-payroll-total="grossPay">${fmtMoneyFa(totals.grossPay)}</td>
+                    <td class="is-ded" data-payroll-total="lateDed">${fmtMoneyFa(totals.lateDed)}</td>
+                    <td data-payroll-total="loan">${fmtMoneyFa(totals.loan)}</td>
+                    <td data-payroll-total="advance">${fmtMoneyFa(totals.advance)}</td>
+                    <td data-payroll-total="otherDed">${fmtMoneyFa(totals.otherDed)}</td>
+                    <td data-payroll-total="suppIns">${fmtMoneyFa(totals.suppIns)}</td>
+                    <td data-payroll-total="prepaid">${fmtMoneyFa(totals.prepaid)}</td>
+                    <td class="is-ded-total" data-payroll-total="totalDeductions">${fmtMoneyFa(totals.totalDeductions)}</td>
+                    <td class="is-net" data-payroll-total="netPay">${fmtMoneyFa(totals.netPay)}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <footer class="dhr-a4-signatures dhr-payroll-signatures">
+              <div><span>تهیه و تنظیم (کارشناس مالی / کارگاه)</span><i></i></div>
+              <div><span>تأیید سرپرست کارگاه / مدیر مالی</span><i></i></div>
+              <div><span>تصویب مدیریت پروژه</span><i></i></div>
+            </footer>
+          </article>
+        </div>
+      </div>
+    `;
+  };
   const renderTimesheetMonthInner = (monthKey) => {
     const monthObj = getTimesheetMonths().find((m) => m.key === monthKey);
     if (!monthObj) return `<div class="dhr-month-list" id="ts-month-list">${renderTimesheetMonths()}</div>`;
+    if (selectedPayrollMonth.value) return renderTimesheetPayrollInner(monthKey);
     if (selectedTimesheetPerson.value) return renderTimesheetPersonInner(monthKey, selectedTimesheetPerson.value);
     const rec = getMonthRecord(monthKey);
     const files = rec.files || [];
@@ -970,6 +1536,7 @@
             ${latestFile ? `<span class="dhr-ts-file-chip" title="${esc(latestFile.name)}"><span>${esc(latestFile.name)}</span><button type="button" data-ts-del="${esc(latestFile.id)}" aria-label="حذف فایل">×</button></span>` : ''}
           </div>
           <div class="dhr-ts-mini-actions">
+            <button type="button" class="dhr-ts-mini-btn is-payroll" data-ts-open-payroll>لیست حقوق ماهانه</button>
             <button type="button" class="dhr-ts-mini-btn" data-ts-action="note" data-month="${monthObj.key}">یادداشت</button>
             <button type="button" class="dhr-ts-mini-btn is-primary" data-ts-inner-upload>${latestFile ? 'جایگزینی اکسل' : '+ بارگذاری اکسل'}</button>
           </div>
@@ -987,7 +1554,7 @@
   const records = () => { const views = {contracts,training,organization}; return `${workspaceTabs('records',[['contracts','قرارداد و مدارک'],['training','آموزش و توسعه'],['organization','ساختار سازمانی']])}<div class="dhr-section-caption">پرونده‌های همکاری، سوابق تخصصی و ساختار تیم پروژه در یک بخش.</div>${views[workspace.records]()}`; };
   const organization = () => `<section class="dhr-panel dhr-card"><div class="dhr-toolbar"><b>ساختار سازمانی پروژه</b><button class="dhr-primary" data-action="add-unit">+ واحد جدید</button></div><div class="dhr-org">${state.units.map((unit) => { const members = state.personnel.filter((item) => item.unit === unit); return `<div class="dhr-org-unit"><b>${esc(unit)}</b><div>${members.map((member) => `<span>${esc(member.position)} · ${esc(member.name)}</span>`).join('') || '<span>بدون پرسنل</span>'}</div></div>`; }).join('')}</div></section>`;
   const pageContent = (page = currentPage.value) => { const pages = {dashboard,subcontractors,personnel,operations,records,attendance,work,leave,contracts,training,organization}; return pages[page]?.() || ''; };
-  const renderPage = () => { const target = document.querySelector('#hr-view .dhr'); if (!target) return; const content = pageContent(); const scopedPersonnel = currentPage.value === 'personnel' && personnelScopeName(); const activeMonthObj = currentPage.value === 'operations' && selectedTimesheetMonth.value ? getTimesheetMonths().find((m) => m.key === selectedTimesheetMonth.value) : null; const activeTsPerson = activeMonthObj && selectedTimesheetPerson.value ? getTimesheetPersonEntry(activeMonthObj.key, selectedTimesheetPerson.value) : null; const title = activeTsPerson ? `تایم‌شیت ${activeTsPerson.name} · ${activeMonthObj.label}` : (activeMonthObj ? `تایم‌شیت · ${activeMonthObj.label}` : (scopedPersonnel ? `پرسنل · ${personnelScopeName()}` : tabName[currentPage.value])); const trail = currentPage.value === 'dashboard' ? '' : (activeTsPerson ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><button type="button" data-action="back-timesheet-people">${esc(activeMonthObj.label)}</button><span>‹</span><strong>${esc(activeTsPerson.name)}</strong></div>` : (activeMonthObj ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><strong>${esc(activeMonthObj.label)}</strong></div>` : `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span>${scopedPersonnel ? `<span>${esc(personnelScopeName())}</span><span>‹</span>` : ''}<strong>${title}</strong></div>`)); const description = currentPage.value === 'dashboard' ? 'نسخه آزمایشی · اطلاعات فقط در مرورگر شما ذخیره می‌شود.' : (activeTsPerson ? `تایم‌شیت استخراج‌شده تمام روزهای ${activeTsPerson.name} در ${activeMonthObj.label}.` : (activeMonthObj ? `بارگذاری فایل اکسل کلی ${activeMonthObj.label} و مشاهده تایم‌شیت نفرات.` : (currentPage.value === 'operations' ? 'برای مشاهده جزئیات و بارگذاری فایل اکسل، ماه مورد نظر را انتخاب کنید.' : (scopedPersonnel ? 'فهرست پرسنل واحد انتخاب‌شده.' : `صفحه مستقل «${title}» در بخش منابع انسانی.`)))); const backBtn = activeTsPerson ? `<button type="button" class="dhr-back-btn" data-action="back-timesheet-people">→ بازگشت به نفرات ${esc(activeMonthObj.label)}</button>` : (activeMonthObj ? '<button type="button" class="dhr-back-btn" data-action="back-timesheet-months">→ بازگشت به ماه‌ها</button>' : (currentPage.value === 'dashboard' ? '' : '<button type="button" class="dhr-back-btn" data-action="back-dashboard">→ بازگشت به داشبورد</button>')); const minimalTimesheet = currentPage.value === "operations"; target.classList.toggle("dhr-timesheet-page", minimalTimesheet); target.innerHTML = minimalTimesheet ? `<div class="dhr-top dhr-ts-clean-head"><h2>${esc(title)}</h2><div class="dhr-actions">${backBtn}</div></div>${content}` : `<div class="dhr-top"><div>${trail}<h2>${title}</h2><p>${description}</p></div><div class="dhr-actions">${backBtn}<button class="dhr-quiet" data-action="reset-demo">بازنشانی داده‌های دمو</button></div></div>${content}`; bind(target); };
+  const renderPage = () => { const target = document.querySelector('#hr-view .dhr'); if (!target) return; const content = pageContent(); const scopedPersonnel = currentPage.value === 'personnel' && personnelScopeName(); const activeMonthObj = currentPage.value === 'operations' && selectedTimesheetMonth.value ? getTimesheetMonths().find((m) => m.key === selectedTimesheetMonth.value) : null; const activePayroll = Boolean(activeMonthObj && selectedPayrollMonth.value); const activeTsPerson = activeMonthObj && !activePayroll && selectedTimesheetPerson.value ? getTimesheetPersonEntry(activeMonthObj.key, selectedTimesheetPerson.value) : null; const title = activePayroll ? `لیست حقوق · ${activeMonthObj.label}` : (activeTsPerson ? `تایم‌شیت ${activeTsPerson.name} · ${activeMonthObj.label}` : (activeMonthObj ? `تایم‌شیت · ${activeMonthObj.label}` : (scopedPersonnel ? `پرسنل · ${personnelScopeName()}` : tabName[currentPage.value]))); const trail = currentPage.value === 'dashboard' ? '' : (activePayroll ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><button type="button" data-action="back-timesheet-people">${esc(activeMonthObj.label)}</button><span>‹</span><strong>لیست حقوق</strong></div>` : (activeTsPerson ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><button type="button" data-action="back-timesheet-people">${esc(activeMonthObj.label)}</button><span>‹</span><strong>${esc(activeTsPerson.name)}</strong></div>` : (activeMonthObj ? `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span><button type="button" data-action="back-timesheet-months">تایم‌شیت</button><span>‹</span><strong>${esc(activeMonthObj.label)}</strong></div>` : `<div class="dhr-breadcrumb"><span>منابع انسانی</span><span>‹</span><button type="button" data-action="back-dashboard">داشبورد</button><span>‹</span>${scopedPersonnel ? `<span>${esc(personnelScopeName())}</span><span>‹</span>` : ''}<strong>${title}</strong></div>`))); const description = currentPage.value === 'dashboard' ? 'نسخه آزمایشی · اطلاعات فقط در مرورگر شما ذخیره می‌شود.' : (activePayroll ? `جدول فرموله‌دار و قابل ویرایش حقوق و مزایای پرسنل در ${activeMonthObj.label} (متصل به تایم‌شیت).` : (activeTsPerson ? `تایم‌شیت استخراج‌شده تمام روزهای ${activeTsPerson.name} در ${activeMonthObj.label}.` : (activeMonthObj ? `بارگذاری فایل اکسل کلی ${activeMonthObj.label} و مشاهده تایم‌شیت نفرات.` : (currentPage.value === 'operations' ? 'برای مشاهده جزئیات و بارگذاری فایل اکسل، ماه مورد نظر را انتخاب کنید.' : (scopedPersonnel ? 'فهرست پرسنل واحد انتخاب‌شده.' : `صفحه مستقل «${title}» در بخش منابع انسانی.`))))); const backBtn = (activeTsPerson || activePayroll) ? `<button type="button" class="dhr-back-btn" data-action="back-timesheet-people">→ بازگشت به نفرات ${esc(activeMonthObj.label)}</button>` : (activeMonthObj ? '<button type="button" class="dhr-back-btn" data-action="back-timesheet-months">→ بازگشت به ماه‌ها</button>' : (currentPage.value === 'dashboard' ? '' : '<button type="button" class="dhr-back-btn" data-action="back-dashboard">→ بازگشت به داشبورد</button>')); const minimalTimesheet = currentPage.value === "operations"; target.classList.toggle("dhr-timesheet-page", minimalTimesheet); target.innerHTML = minimalTimesheet ? `<div class="dhr-top dhr-ts-clean-head"><h2>${esc(title)}</h2><div class="dhr-actions">${backBtn}</div></div>${content}` : `<div class="dhr-top"><div>${trail}<h2>${title}</h2><p>${description}</p></div><div class="dhr-actions">${backBtn}<button class="dhr-quiet" data-action="reset-demo">بازنشانی داده‌های دمو</button></div></div>${content}`; bind(target); };
   const modalStack = [];
   let activeModalReopen = null;
   const pushModalBack = () => { if (activeModalReopen) modalStack.push(activeModalReopen); };
@@ -1641,6 +2208,7 @@
     root.querySelectorAll('[data-ts-open-month]').forEach((btn) => btn.addEventListener('click', () => {
       selectedTimesheetMonth.value = btn.dataset.tsOpenMonth;
       selectedTimesheetPerson.value = '';
+      selectedPayrollMonth.value = '';
       selectedTimesheetFileId.value = '';
       timesheetEditMode.value = false;
       renderPage();
@@ -1648,15 +2216,127 @@
     root.querySelectorAll('[data-action="back-timesheet-months"]').forEach((btn) => btn.addEventListener('click', () => {
       selectedTimesheetMonth.value = '';
       selectedTimesheetPerson.value = '';
+      selectedPayrollMonth.value = '';
       selectedTimesheetFileId.value = '';
       timesheetEditMode.value = false;
       renderPage();
     }));
     root.querySelectorAll('[data-action="back-timesheet-people"]').forEach((btn) => btn.addEventListener('click', () => {
       selectedTimesheetPerson.value = '';
+      selectedPayrollMonth.value = '';
       timesheetEditMode.value = false;
       renderPage();
     }));
+    root.querySelectorAll('[data-ts-open-payroll]').forEach((btn) => btn.addEventListener('click', () => {
+      if (!selectedTimesheetMonth.value) return;
+      selectedTimesheetPerson.value = '';
+      selectedPayrollMonth.value = selectedTimesheetMonth.value;
+      timesheetEditMode.value = false;
+      renderPage();
+    }));
+    root.querySelectorAll('[data-payroll-sync]').forEach((btn) => btn.addEventListener('click', () => {
+      if (!selectedPayrollMonth.value) return;
+      ensureMonthPayroll(selectedPayrollMonth.value, true);
+      toast('ساعات و روزهای کارکرد از تایم‌شیت ماه همگام‌سازی شد.');
+      renderPage();
+    }));
+    root.querySelectorAll('[data-payroll-add]').forEach((btn) => btn.addEventListener('click', () => {
+      if (!selectedPayrollMonth.value) return;
+      const rows = ensureMonthPayroll(selectedPayrollMonth.value, false);
+      rows.push({
+        personId: `custom-${Date.now()}`,
+        name: 'پرسنل جدید',
+        hourlyRate: 1000000,
+        workHours: 0, workDays: 0, overtimeHours: 0, holidayHours: 0, nightHours: 0, missionDays: 0, lateHours: 0, leaveHours: 0,
+        baseSalary: 103909680, food: 22000000, housing: 30000000, marriage: 0, child: 0, responsibility: 0,
+        bonus: 0, prevAdj: 0, yearEndRem: 0, loan: 0, advance: 0, otherDed: 0, suppIns: 0, prepaid: 0,
+        bank: '', sheba: '', note: ''
+      });
+      state.monthlyPayrolls[selectedPayrollMonth.value] = rows;
+      save();
+      renderPage();
+    }));
+    root.querySelectorAll('[data-payroll-del]').forEach((btn) => btn.addEventListener('click', () => {
+      if (!selectedPayrollMonth.value) return;
+      const idx = Number(btn.dataset.payrollDel);
+      const rows = ensureMonthPayroll(selectedPayrollMonth.value, false);
+      if (idx >= 0 && idx < rows.length) {
+        rows.splice(idx, 1);
+        state.monthlyPayrolls[selectedPayrollMonth.value] = rows;
+        save();
+        renderPage();
+      }
+    }));
+    root.querySelectorAll('[data-payroll-export-xlsx]').forEach((btn) => btn.addEventListener('click', () => {
+      if (!selectedPayrollMonth.value) return;
+      const monthObj = getTimesheetMonths().find((m) => m.key === selectedPayrollMonth.value);
+      if (!monthObj) return;
+      const rows = ensureMonthPayroll(selectedPayrollMonth.value, false);
+      exportPayrollXlsx(monthObj, rows);
+    }));
+    root.querySelectorAll('[data-payroll-print]').forEach((btn) => btn.addEventListener('click', () => {
+      document.body.classList.add('dhr-print-landscape');
+      let pageStyle = document.querySelector('#dhr-landscape-page-style');
+      if (!pageStyle) {
+        pageStyle = document.createElement('style');
+        pageStyle.id = 'dhr-landscape-page-style';
+        pageStyle.textContent = '@media print{@page{size:A4 landscape;margin:4mm}}';
+        document.head.append(pageStyle);
+      }
+      const cleanup = () => {
+        document.body.classList.remove('dhr-print-landscape');
+        document.querySelector('#dhr-landscape-page-style')?.remove();
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      setTimeout(() => window.print(), 40);
+      setTimeout(cleanup, 3000);
+    }));
+    const refreshPayrollTotalsDom = (rows) => {
+      const totals = computePayrollTotals(rows);
+      const decKeys = new Set(['workHours', 'workDays', 'overtimeHours', 'holidayHours', 'nightHours', 'missionDays', 'lateHours', 'leaveHours']);
+      root.querySelectorAll('[data-payroll-total]').forEach((td) => {
+        const key = td.dataset.payrollTotal;
+        td.textContent = decKeys.has(key) ? toFaDigits(fmtHoursEdit(totals[key])) : fmtMoneyFa(totals[key]);
+      });
+      const sumNet = root.querySelector('[data-payroll-summary-net]');
+      if (sumNet) sumNet.textContent = fmtMoneyFa(totals.netPay);
+    };
+    root.querySelectorAll('[data-payroll-field]').forEach((input) => {
+      const handlePayrollEdit = (formatInput) => {
+        if (!selectedPayrollMonth.value) return;
+        const rows = ensureMonthPayroll(selectedPayrollMonth.value, false);
+        const idx = Number(input.dataset.payrollRow);
+        const field = input.dataset.payrollField;
+        const kind = input.dataset.payrollKind;
+        const row = rows[idx];
+        if (!row) return;
+        if (kind === 'text') {
+          row[field] = input.value;
+        } else {
+          const parsed = kind === 'hours' ? round2(parseNumInput(input.value)) : Math.round(parseNumInput(input.value));
+          row[field] = parsed;
+          if (formatInput) input.value = kind === 'hours' ? fmtHoursEdit(parsed) : fmtMoneyEdit(parsed);
+        }
+        const mirror = input.parentElement?.querySelector('.dhr-pr-print');
+        if (mirror) {
+          mirror.textContent = kind === 'text' ? (row[field] || '—') : (kind === 'hours' ? toFaDigits(fmtHoursEdit(row[field])) : fmtMoneyFa(row[field]));
+        }
+        state.monthlyPayrolls[selectedPayrollMonth.value] = rows;
+        save();
+        const tr = input.closest('tr[data-pr-tr]');
+        if (tr) {
+          const calc = computePayrollRow(row);
+          tr.querySelectorAll('[data-payroll-calc]').forEach((td) => {
+            const k = td.dataset.payrollCalc;
+            if (k in calc) td.textContent = fmtMoneyFa(calc[k]);
+          });
+        }
+        refreshPayrollTotalsDom(rows);
+      };
+      input.addEventListener('input', () => handlePayrollEdit(false));
+      input.addEventListener('blur', () => handlePayrollEdit(true));
+    });
     root.querySelectorAll('[data-ts-open-person]').forEach((btn) => btn.addEventListener('click', (event) => {
       event.stopPropagation();
       selectedTimesheetPerson.value = btn.dataset.tsOpenPerson;
@@ -2006,8 +2686,69 @@
       #hr-view .dhr-a4-signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:auto;padding-top:10px}
       #hr-view .dhr-a4-signatures>div{display:grid;gap:22px;padding:7px 10px;border:1px dashed #9fb2c2;border-radius:4px;text-align:center;font-size:.72rem;color:#334e66;font-weight:700}
       #hr-view .dhr-a4-signatures i{display:block;border-bottom:1px solid #bfd0dd;height:1px}
+      #hr-view .dhr-ts-mini-btn.is-payroll{border-color:#d6a839;background:#fff9e8;color:#7a5508}
+      #hr-view .dhr-ts-mini-btn.is-payroll:hover{background:#fff2cc}
+      #hr-view .dhr-payroll-stage{display:grid;gap:12px}
+      #hr-view .dhr-payroll-sheet{display:grid;gap:10px;padding:16px 18px;border:1px solid #dbe5ee;border-radius:14px;background:#fff;box-shadow:0 8px 24px #112a400a;font-family:'B Nazanin','BNazanin','Vazirmatn',Tahoma,sans-serif}
+      #hr-view .dhr-payroll-header h1{font-size:1.15rem}
+      #hr-view .dhr-payroll-table-wrap{overflow:auto;max-height:calc(100vh - 250px);border:1px solid #c9d7e3;border-radius:10px}
+      #hr-view .dhr-payroll-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:.76rem;background:#fff}
+      #hr-view .dhr-payroll-table th,#hr-view .dhr-payroll-table td{border:1px solid #cfdce6;padding:4px 5px;text-align:center;vertical-align:middle;white-space:nowrap}
+      #hr-view .dhr-payroll-table .dhr-pr-group-row th{font-size:.78rem;font-weight:900;padding:6px 8px}
+      #hr-view .dhr-payroll-table .is-grp-base{background:#eef5fa;color:#1d496b}
+      #hr-view .dhr-payroll-table .is-grp-earn{background:#eef7f1;color:#1b5e3d}
+      #hr-view .dhr-payroll-table .is-grp-ded{background:#fff5f3;color:#8c2d2a}
+      #hr-view .dhr-payroll-table .dhr-pr-col-row th{position:sticky;top:0;z-index:2;background:#f7fafc;color:#22415c;font-size:.72rem;font-weight:800;padding:6px 5px}
+      #hr-view .dhr-payroll-table .dhr-pr-sticky-idx{position:sticky;right:0;z-index:3;background:#f9fbfd;width:48px;min-width:48px;max-width:48px;box-sizing:border-box}
+      #hr-view .dhr-payroll-table .dhr-pr-sticky-name{position:sticky;right:48px;z-index:3;background:#f9fbfd;min-width:146px;box-shadow:-4px 0 8px #163a580f}
+      #hr-view .dhr-payroll-table thead .dhr-pr-sticky-idx,#hr-view .dhr-payroll-table thead .dhr-pr-sticky-name{z-index:5}
+      #hr-view .dhr-payroll-table tbody td.dhr-pr-sticky-idx,#hr-view .dhr-payroll-table tbody td.dhr-pr-sticky-name{background:#fff}
+      #hr-view .dhr-payroll-table tbody tr:hover td{background:#f8fbff}
+      #hr-view .dhr-pr-del-row{margin-right:4px;border:0;background:transparent;color:#c2524c;font-size:.82rem;line-height:1;padding:0 3px;opacity:.55}
+      #hr-view .dhr-pr-del-row:hover{opacity:1}
+      #hr-view .dhr-pr-cell{position:relative;min-width:74px}
+      #hr-view .dhr-pr-cell.is-highlight .dhr-pr-input{background:#fffdf3;border-color:#e8d399;font-weight:700}
+      #hr-view .dhr-pr-input{width:100%;min-width:72px;box-sizing:border-box;border:1px solid #dce6ee;border-radius:6px;padding:3px 5px;background:#fff;color:#173550;font-family:inherit;font-size:.76rem;text-align:center}
+      #hr-view .dhr-pr-input[data-payroll-kind="hours"]{min-width:50px}
+      #hr-view .dhr-pr-input.is-text{min-width:130px;text-align:right;font-family:'Vazirmatn',Tahoma,sans-serif;font-size:.72rem}
+      #hr-view .dhr-pr-input:focus{outline:0;border-color:#265b80;background:#f4f9fd}
+      #hr-view .dhr-pr-print{display:none}
+      #hr-view .dhr-pr-calc{background:#fbfdff;color:#1c3d59;font-weight:700;padding:4px 7px!important}
+      #hr-view .dhr-pr-calc.is-gross{background:#eef8f2;color:#17603c;font-weight:900}
+      #hr-view .dhr-pr-calc.is-ded{background:#fff8f8;color:#9d3733}
+      #hr-view .dhr-pr-calc.is-ded-total{background:#fff1ef;color:#922a26;font-weight:900}
+      #hr-view .dhr-pr-calc.is-net{background:#eaf2f9;color:#113958;font-weight:900}
+      #hr-view .dhr-payroll-table tfoot td{background:#e9f1f7;color:#143652;font-weight:900;font-size:.78rem;padding:6px 6px}
+      #hr-view .dhr-payroll-table tfoot td.is-gross{background:#dff1e6;color:#155334}
+      #hr-view .dhr-payroll-table tfoot td.is-ded-total{background:#fbe3e0;color:#822420}
+      #hr-view .dhr-payroll-table tfoot td.is-net{background:#d8e7f4;color:#0e304c}
+      #hr-view .dhr-payroll-signatures{display:none}
       @page{size:A4 portrait;margin:6mm}
       @media print{
+        body.dhr-print-landscape #portal-home,
+        body.dhr-print-landscape .portal-header,
+        body.dhr-print-landscape .top-navigation,
+        body.dhr-print-landscape .sidebar-nav,
+        body.dhr-print-landscape #hr-view>.local-rail,
+        body.dhr-print-landscape #hr-view>.module-pane>.section-hero,
+        body.dhr-print-landscape #hr-view>.module-pane>.section-footer,
+        body.dhr-print-landscape #hr-view .dhr-top,
+        body.dhr-print-landscape #hr-view .dhr-no-print,
+        body.dhr-print-landscape .dhr-toast{display:none!important}
+        body.dhr-print-landscape{margin:0!important;padding:0!important;background:#fff!important}
+        body.dhr-print-landscape #hr-view,
+        body.dhr-print-landscape #hr-view>.module-pane,
+        body.dhr-print-landscape #hr-view .dhr{position:static!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;overflow:visible!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-sheet{padding:2mm!important;border:0!important;box-shadow:none!important;gap:4px!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-table-wrap{overflow:visible!important;max-height:none!important;border:0!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-table{width:100%!important;font-size:6.6pt!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-table th,
+        body.dhr-print-landscape #hr-view .dhr-payroll-table td{position:static!important;padding:2px 2px!important;white-space:normal!important}
+        body.dhr-print-landscape #hr-view .dhr-pr-input{display:none!important}
+        body.dhr-print-landscape #hr-view .dhr-pr-print{display:inline!important;font-size:6.6pt!important}
+        body.dhr-print-landscape #hr-view .dhr-pr-cell{min-width:0!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-signatures{display:grid!important;padding-top:6px!important}
+        body.dhr-print-landscape #hr-view .dhr-payroll-signatures>div{gap:14px!important;padding:4px 6px!important;font-size:7pt!important}
         body:has(#hr-view.is-active .dhr-a4-sheet) #portal-home,
         body:has(#hr-view.is-active .dhr-a4-sheet) .portal-header,
         body:has(#hr-view.is-active .dhr-a4-sheet) .top-navigation,
