@@ -745,10 +745,10 @@
       let overStr = '';
       if (ov.over !== undefined) {
         overStr = ov.over;
+      } else if (!isHoliday && tInHHMM && tOutHHMM) {
+        if (workMinsVal > shiftDurationMins) overStr = formatHoursPad(workMinsVal - shiftDurationMins);
       } else if (raw?.over && ov.in === undefined && ov.out === undefined) {
         overStr = raw.over;
-      } else if (!isHoliday && tOutHHMM && endMins > shiftEndMins) {
-        overStr = formatHoursPad(endMins - shiftEndMins);
       }
       if (overStr) totalOverMins += parseDurationToMins(overStr);
 
