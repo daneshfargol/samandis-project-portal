@@ -1828,8 +1828,11 @@
     const latestFile = files[files.length - 1] || null;
     const byPerson = rec.byPerson || {};
     const allPeople = [...state.personnel, ...(rec.extraPeople || [])];
-    const readyCount = allPeople.filter((p) => (byPerson[p.id]?.rows?.length || 0) > 0 || byPerson[p.id]).length;
-    const peopleCards = allPeople.map((p) => {
+    const hiddenSet = new Set(rec.hiddenPeople || []);
+    const visiblePeople = allPeople.filter((p) => !hiddenSet.has(p.id));
+    const hiddenPeopleList = allPeople.filter((p) => hiddenSet.has(p.id));
+    const readyCount = visiblePeople.filter((p) => (byPerson[p.id]?.rows?.length || 0) > 0 || byPerson[p.id]).length;
+    const peopleCards = visiblePeople.map((p) => {
       const initials = p.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('');
       const pData = byPerson[p.id];
       const pSheet = buildPersonMonthlyA4Days(monthObj, pData, rec, p.id);
@@ -1837,7 +1840,7 @@
         ? `<span class="dhr-badge">${fa.format(pData.rowsCount || pData.rows?.length || 0)} ردیف</span>`
         : `<span class="dhr-badge muted">بدون تردد</span>`;
       const warnHtml = pSheet.issueCount > 0 ? `<span class="dhr-ts-issue-pill">⚠ ${fa.format(pSheet.issueCount)} مورد نامشخص</span>` : '';
-      return `<article class="dhr-person-card dhr-ts-person-card ${pSheet.issueCount > 0 ? 'is-has-issue' : ''}" data-ts-open-person="${esc(p.id)}"><div class="dhr-person-name"><span class="dhr-person-avatar">${esc(initials)}</span><span><b>${esc(p.name)}</b><small>${p.code ? `کد ${esc(p.code)} · ` : ''}${esc(p.unit || 'پرسنل')}</small></span></div><div class="dhr-person-meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${statusHtml}${warnHtml}</div><div class="dhr-person-doc-actions"><button type="button" class="dhr-ts-mini-btn" data-ts-open-person="${esc(p.id)}">برگه A4</button></div></article>`;
+      return `<article class="dhr-person-card dhr-ts-person-card ${pSheet.issueCount > 0 ? 'is-has-issue' : ''}" data-ts-open-person="${esc(p.id)}"><div class="dhr-person-name"><span class="dhr-person-avatar">${esc(initials)}</span><span><b>${esc(p.name)}</b><small>${p.code ? `کد ${esc(p.code)} · ` : ''}${esc(p.unit || 'پرسنل')}</small></span></div><div class="dhr-person-meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${statusHtml}${warnHtml}</div><div class="dhr-person-doc-actions"><button type="button" class="dhr-ts-mini-btn" data-ts-open-person="${esc(p.id)}">برگه A4</button><button type="button" class="dhr-ts-mini-btn is-danger" data-ts-hide-person="${esc(p.id)}" title="حذف از لیست این ماه">حذف</button></div></article>`;
     }).join('');
     return `
       <div class="dhr-timesheet-inner">
@@ -1846,10 +1849,11 @@
           <div class="dhr-ts-mini-right">
             <button type="button" class="dhr-ts-mini-btn" data-action="back-timesheet-months">→ بازگشت</button>
             <b>${esc(monthObj.label)}</b>
-            <em>${fa.format(readyCount)} از ${fa.format(allPeople.length)} نفر</em>
+            <em>${fa.format(readyCount)} از ${fa.format(visiblePeople.length)} نفر</em>
             ${latestFile ? `<span class="dhr-ts-file-chip" title="${esc(latestFile.name)}"><span>${esc(latestFile.name)}</span><button type="button" data-ts-del="${esc(latestFile.id)}" aria-label="حذف فایل">×</button></span>` : ''}
           </div>
           <div class="dhr-ts-mini-actions">
+            ${hiddenPeopleList.length ? `<button type="button" class="dhr-ts-mini-btn" data-ts-unhide-people>بازگردانی (${fa.format(hiddenPeopleList.length)})</button>` : ''}
             <button type="button" class="dhr-ts-mini-btn is-payroll" data-ts-open-payroll>لیست حقوق ماهانه</button>
             <button type="button" class="dhr-ts-mini-btn" data-ts-action="note" data-month="${monthObj.key}">یادداشت</button>
             <button type="button" class="dhr-ts-mini-btn is-primary" data-ts-inner-upload>${latestFile ? 'جایگزینی اکسل' : '+ بارگذاری اکسل'}</button>
@@ -2928,6 +2932,48 @@
       timesheetEditMode.value = false;
       renderPage();
     }));
+    root.querySelectorAll('[data-ts-hide-person]').forEach((btn) => btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (!selectedTimesheetMonth.value) return;
+      const mKey = selectedTimesheetMonth.value;
+      const pId = btn.dataset.tsHidePerson;
+      const cur = getMonthRecord(mKey);
+      const hiddenPeople = [...new Set([...(cur.hiddenPeople || []), pId])];
+      state.monthlyTimesheets[mKey] = { ...cur, hiddenPeople };
+      save();
+      toast('نفر از لیست تایم‌شیت این ماه حذف شد (از «بازگردانی» قابل برگرداندن است).');
+      renderPage();
+    }));
+    const openTsUnhidePeopleModal = () => {
+      if (!selectedTimesheetMonth.value) return;
+      const mKey = selectedTimesheetMonth.value;
+      const cur = getMonthRecord(mKey);
+      const allPeople = [...state.personnel, ...(cur.extraPeople || [])];
+      const hiddenSet = new Set(cur.hiddenPeople || []);
+      const hiddenList = allPeople.filter((p) => hiddenSet.has(p.id));
+      modal('افراد حذف‌شده از تایم‌شیت این ماه', `
+        <div class="dhr-note">افرادی که از لیست این ماه حذف کرده‌اید بدون حذف شدن از پرسنل، از اینجا قابل بازگردانی هستند.</div>
+        ${hiddenList.length ? `<table class="dhr-table"><tbody>${hiddenList.map((p) => `<tr><td><b>${esc(p.name)}</b><br><small style="color:#708398">${esc(p.unit || 'پرسنل')}</small></td><td style="text-align:left"><button type="button" class="dhr-ts-mini-btn is-primary" data-ts-restore-person="${esc(p.id)}">بازگردانی</button></td></tr>`).join('')}</tbody></table>` : '<div class="dhr-empty">همه افراد در لیست این ماه نمایش داده می‌شوند.</div>'}
+        ${hiddenList.length > 1 ? '<div style="margin-top:12px;display:flex;justify-content:flex-end"><button type="button" class="dhr-quiet" data-ts-restore-all-people>بازگردانی همه</button></div>' : ''}
+      `, () => true, 'بستن', { hideCancel: true });
+      const dlg = document.querySelector('#dhr-modal');
+      dlg?.querySelectorAll('[data-ts-restore-person]').forEach((b) => b.addEventListener('click', () => {
+        const nextHidden = (getMonthRecord(mKey).hiddenPeople || []).filter((id) => id !== b.dataset.tsRestorePerson);
+        state.monthlyTimesheets[mKey] = { ...getMonthRecord(mKey), hiddenPeople: nextHidden };
+        save();
+        toast('به لیست تایم‌شیت این ماه بازگردانده شد.');
+        renderPage();
+        openTsUnhidePeopleModal();
+      }));
+      dlg?.querySelector('[data-ts-restore-all-people]')?.addEventListener('click', () => {
+        state.monthlyTimesheets[mKey] = { ...getMonthRecord(mKey), hiddenPeople: [] };
+        save();
+        toast('همه افراد به لیست این ماه بازگردانده شدند.');
+        dlg.close();
+        renderPage();
+      });
+    };
+    root.querySelectorAll('[data-ts-unhide-people]').forEach((btn) => btn.addEventListener('click', openTsUnhidePeopleModal));
     root.querySelectorAll('[data-ts-toggle-edit]').forEach((btn) => btn.addEventListener('click', () => {
       timesheetEditMode.value = btn.dataset.tsToggleEdit === 'edit';
       renderPage();
