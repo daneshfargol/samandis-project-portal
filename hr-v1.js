@@ -358,6 +358,18 @@
   const selectedPayrollMonth = { value: '' };
   const payrollSubTab = { value: 'summary' };
   const timesheetEditMode = { value: false };
+  const tsUndoStack = [];
+  const payrollUndoStack = [];
+  const pushTsUndo = (mKey) => {
+    if (!mKey) return;
+    tsUndoStack.push({ mKey, snapshot: JSON.parse(JSON.stringify(getMonthRecord(mKey))) });
+    if (tsUndoStack.length > 40) tsUndoStack.shift();
+  };
+  const pushPayrollUndo = (mKey) => {
+    if (!mKey) return;
+    payrollUndoStack.push({ mKey, snapshot: JSON.parse(JSON.stringify(state.monthlyPayrolls[mKey] || [])) });
+    if (payrollUndoStack.length > 40) payrollUndoStack.shift();
+  };
   const workspace = { operations: 'attendance', records: 'contracts' };
 
   const style = `
@@ -806,17 +818,13 @@
         if (workMinsVal <= 0) {
           issueReasons.push('ساعت کارکرد صفر یا منفی است');
           issueFields.add('in'); issueFields.add('out');
-        } else if (workMinsVal < 60 || workMinsVal > 960) {
-          issueReasons.push('مدت کارکرد غیرطبیعی (کمتر از ۱ ساعت یا بیش از ۱۶ ساعت)');
+        } else if (workMinsVal < 60 || workMinsVal > 1080) {
+          issueReasons.push('مدت کارکرد غیرطبیعی (کمتر از ۱ ساعت یا بیش از ۱۸ ساعت)');
           issueFields.add('in'); issueFields.add('out');
         }
         if (!isHoliday && (mins(tInHHMM) < 300 || mins(tInHHMM) > 900) && !noteStr) {
           issueReasons.push('ساعت ورود غیرمعمول در روز عادی');
           issueFields.add('in');
-        }
-        if (!isHoliday && !isOvernight && mins(tOutHHMM) > 1380 && !noteStr) {
-          issueReasons.push('ساعت خروج غیرمعمول (بعد از ۲۳:۰۰)');
-          issueFields.add('out');
         }
       }
       if (raw?.times?.length > 2 && ov.in === undefined && ov.out === undefined) {
@@ -951,9 +959,10 @@
             <b>${esc(p.name)}</b>
             <span>· ${esc(monthObj.label)}</span>
             <em>بیمه ${fa.format(sheet.insuranceDays)} روز${pData ? ` · مرخصی ${esc(sheet.totalLeaveFormatted || '۰۰:۰۰')}` : ''}</em>
-            ${sheet.issueCount > 0 ? `<button type="button" class="dhr-ts-issue-pill" data-ts-toggle-edit="edit" title="موارد دارای تردد ناقص، غیرطبیعی یا نیازمند بررسی">⚠ ${fa.format(sheet.issueCount)} مورد نیازمند بررسی</button>` : ''}
+            ${(isEdit || sheet.issueCount > 0) ? `<button type="button" class="dhr-ts-issue-pill ${sheet.issueCount === 0 ? 'is-clear' : ''}" data-ts-toggle-edit="edit" title="موارد دارای تردد ناقص، غیرطبیعی یا نیازمند بررسی">${sheet.issueCount > 0 ? `⚠ ${fa.format(sheet.issueCount)} مورد نیازمند بررسی` : '✓ بدون مورد نامشخص'}</button>` : ''}
           </div>
           <div class="dhr-ts-mini-actions">
+            ${isEdit ? `<button type="button" class="dhr-ts-mini-btn" data-ts-undo ${tsUndoStack.length ? '' : 'disabled'}>↶ Undo</button>` : ''}
             ${isEdit && sheet.hasEdits ? `<button type="button" class="dhr-ts-mini-btn is-danger" data-ts-reset-edits="${esc(p.id)}">بازگردانی</button>` : ''}
             <button type="button" class="dhr-ts-mini-btn ${isEdit ? 'is-active' : ''}" data-ts-toggle-edit="${isEdit ? 'preview' : 'edit'}">${isEdit ? 'تأیید و پیش‌نمایش A4' : 'ویرایش'}</button>
             <button type="button" class="dhr-ts-mini-btn is-primary" data-ts-print>چاپ / PDF</button>
@@ -1081,8 +1090,8 @@
     const baseEarned = Math.round((baseSalary / STANDARD_MONTHLY_HOURS) * workHours);
     const missionPay = Math.round((baseSalary / STANDARD_MONTHLY_HOURS) * missionHours);
     const overtimePay = Math.round(hourlyRate * 1.4 * overtimeHours);
-    const holidayPay = Math.round(hourlyRate * 1.96 * holidayHours);
-    const nightPay = Math.round(hourlyRate * 1.96 * nightHours);
+    const holidayPay = Math.round(hourlyRate * 1.4 * holidayHours);
+    const nightPay = Math.round(hourlyRate * 1.4 * nightHours);
     const benefitsAndExtra = Math.round(
       food + housing + marriage + child +
       missionPay + overtimePay + holidayPay + nightPay +
@@ -1336,8 +1345,8 @@
         numCell(`V${r}`, parseNumInput(row.responsibility), 2),
         fmlCell(`W${r}`, `ROUND((Q${r}/220)*I${r},0)`, calc.missionPay, 2),
         fmlCell(`X${r}`, `ROUND(D${r}*1.4*F${r},0)`, calc.overtimePay, 2),
-        fmlCell(`Y${r}`, `ROUND(D${r}*1.96*G${r},0)`, calc.holidayPay, 2),
-        fmlCell(`Z${r}`, `ROUND(D${r}*1.96*H${r},0)`, calc.nightPay, 2),
+        fmlCell(`Y${r}`, `ROUND(D${r}*1.4*G${r},0)`, calc.holidayPay, 2),
+        fmlCell(`Z${r}`, `ROUND(D${r}*1.4*H${r},0)`, calc.nightPay, 2),
         numCell(`AA${r}`, parseNumInput(row.bonus), 2),
         numCell(`AB${r}`, parseNumInput(row.prevAdj), 2),
         numCell(`AC${r}`, parseNumInput(row.yearEndRem), 2),
@@ -1740,6 +1749,7 @@
             <em>${fa.format(visibleEntries.length)} نفر · خالص: <strong data-payroll-summary-net>${fmtMoneyFa(totals.netPay)}</strong> ریال</em>
           </div>
           <div class="dhr-ts-mini-actions">
+            <button type="button" class="dhr-ts-mini-btn" data-payroll-undo ${payrollUndoStack.length ? '' : 'disabled'}>↶ Undo</button>
             ${restoreCount > 0 ? `<button type="button" class="dhr-ts-mini-btn is-payroll" data-payroll-unhide-menu>بازگردانی ردیف (${fa.format(restoreCount)})</button>` : ''}
             <button type="button" class="dhr-ts-mini-btn" data-payroll-add>+ ردیف جدید</button>
             <button type="button" class="dhr-ts-mini-btn" data-payroll-sync>همگام‌سازی از تایم‌شیت و پرونده</button>
@@ -2758,12 +2768,14 @@
     }));
     root.querySelectorAll('[data-payroll-sync]').forEach((btn) => btn.addEventListener('click', () => {
       if (!selectedPayrollMonth.value) return;
+      pushPayrollUndo(selectedPayrollMonth.value);
       ensureMonthPayroll(selectedPayrollMonth.value, true);
       toast('ساعات و روزهای کارکرد از تایم‌شیت ماه همگام‌سازی شد.');
       renderPage();
     }));
     root.querySelectorAll('[data-payroll-add]').forEach((btn) => btn.addEventListener('click', () => {
       if (!selectedPayrollMonth.value) return;
+      pushPayrollUndo(selectedPayrollMonth.value);
       const rows = ensureMonthPayroll(selectedPayrollMonth.value, false);
       rows.push({
         personId: `custom-${Date.now()}`,
@@ -2783,12 +2795,21 @@
       const idx = Number(btn.dataset.payrollDel);
       const rows = ensureMonthPayroll(selectedPayrollMonth.value, false);
       if (idx >= 0 && idx < rows.length) {
+        pushPayrollUndo(selectedPayrollMonth.value);
         rows[idx].hidden = true;
         state.monthlyPayrolls[selectedPayrollMonth.value] = rows;
         save();
         toast(`ردیف «${rows[idx].name}» مخفی شد و از «بازگردانی ردیف» قابل نمایش مجدد است.`);
         renderPage();
       }
+    }));
+    root.querySelectorAll('[data-payroll-undo]').forEach((btn) => btn.addEventListener('click', () => {
+      const last = payrollUndoStack.pop();
+      if (!last) return;
+      state.monthlyPayrolls[last.mKey] = last.snapshot;
+      save();
+      toast('تغییر قبلی در لیست حقوق بازگردانی شد (Undo).');
+      renderPage();
     }));
     const openPayrollUnhideModal = () => {
       if (!selectedPayrollMonth.value) return;
@@ -2923,7 +2944,18 @@
         }
         refreshPayrollTotalsDom(rows);
       };
-      input.addEventListener('input', () => handlePayrollEdit(false));
+      input.addEventListener('focus', () => {
+        if (selectedPayrollMonth.value) input.dataset.undoArmed = '1';
+      });
+      input.addEventListener('input', () => {
+        if (input.dataset.undoArmed === '1' && selectedPayrollMonth.value) {
+          pushPayrollUndo(selectedPayrollMonth.value);
+          input.dataset.undoArmed = '0';
+          const uBtn = root.querySelector('[data-payroll-undo]');
+          if (uBtn) uBtn.disabled = false;
+        }
+        handlePayrollEdit(false);
+      });
       input.addEventListener('blur', () => handlePayrollEdit(true));
     });
     root.querySelectorAll('[data-ts-open-person]').forEach((btn) => btn.addEventListener('click', (event) => {
@@ -2978,8 +3010,17 @@
       timesheetEditMode.value = btn.dataset.tsToggleEdit === 'edit';
       renderPage();
     }));
+    root.querySelectorAll('[data-ts-undo]').forEach((btn) => btn.addEventListener('click', () => {
+      const last = tsUndoStack.pop();
+      if (!last) return;
+      state.monthlyTimesheets[last.mKey] = last.snapshot;
+      save();
+      toast('تغییر قبلی تایم‌شیت بازگردانی شد (Undo).');
+      renderPage();
+    }));
     root.querySelectorAll('[data-ts-reset-edits]').forEach((btn) => btn.addEventListener('click', () => {
       if (!selectedTimesheetMonth.value || !selectedTimesheetPerson.value) return;
+      pushTsUndo(selectedTimesheetMonth.value);
       const cur = getMonthRecord(selectedTimesheetMonth.value);
       const nextEdits = { ...(cur.edits || {}) };
       delete nextEdits[selectedTimesheetPerson.value];
@@ -2992,6 +3033,9 @@
       if (!selectedTimesheetMonth.value || !selectedTimesheetPerson.value) return;
       const mKey = selectedTimesheetMonth.value;
       const pId = selectedTimesheetPerson.value;
+      pushTsUndo(mKey);
+      const undoBtn = root.querySelector('[data-ts-undo]');
+      if (undoBtn) undoBtn.disabled = false;
       const cur = getMonthRecord(mKey);
       const edits = { ...(cur.edits || {}) };
       const pEdits = { ...(edits[pId] || {}) };
@@ -3008,11 +3052,24 @@
           tr.classList.toggle('is-holiday', dayInfo.isHoliday);
           tr.classList.toggle('is-issue', dayInfo.hasIssue);
           tr.title = dayInfo.issueReason || '';
+          const firstTd = tr.querySelector('td:first-child');
+          if (firstTd) {
+            firstTd.querySelector('.dhr-ts-row-warn')?.remove();
+            if (dayInfo.hasIssue) {
+              const warnSpan = document.createElement('span');
+              warnSpan.className = 'dhr-ts-row-warn';
+              warnSpan.title = dayInfo.issueReason || '';
+              warnSpan.textContent = '!';
+              firstTd.append(warnSpan);
+            }
+          }
           const iSet = new Set(dayInfo.issueFields || []);
           ['in', 'out', 'leave', 'note'].forEach((f) => {
             const inp = tr.querySelector(`[data-ts-field="${f}"]`);
             if (inp) inp.classList.toggle('is-cell-issue', iSet.has(f));
           });
+          const noteInp = tr.querySelector('[data-ts-field="note"]');
+          if (noteInp) noteInp.placeholder = dayInfo.hasIssue ? (dayInfo.issueReason || 'توضیح...') : 'توضیح...';
           const pill = tr.querySelector('[data-ts-toggle-daytype]');
           if (pill) { pill.textContent = dayInfo.dayType; pill.classList.toggle('is-holiday', dayInfo.isHoliday); }
           const workCell = tr.querySelector('[data-cell-work]');
