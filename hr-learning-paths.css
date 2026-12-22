@@ -1,0 +1,33 @@
+#hr-view .dhr-learning{margin-bottom:24px;color:#23445e}
+#hr-view .dhr-learning-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}
+#hr-view .dhr-learning-head h3{margin:0 0 5px;font-size:1rem}
+#hr-view .dhr-learning-head>div>span{font-size:.73rem;color:#5b7082}
+#hr-view .dhr-learning-head label{display:grid;gap:6px;min-width:190px;font-size:.73rem;font-weight:700}
+#hr-view .dhr-learning-head select{max-width:280px;width:100%;box-sizing:border-box}
+#hr-view .dhr-learning-paths{display:grid;gap:12px}
+#hr-view .dhr-learning-path{background:#fff;border:1px solid #e0e8ed;border-radius:20px;overflow:hidden}
+#hr-view .dhr-learning-path>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;cursor:pointer;list-style:none;background:#f0f4f6}
+#hr-view .dhr-learning-path>summary::-webkit-details-marker{display:none}
+#hr-view .dhr-learning-path>summary>span:first-child{min-width:0}
+#hr-view .dhr-learning-path>summary b{display:block;font-size:.86rem}
+#hr-view .dhr-learning-path>summary small{display:block;font-size:.69rem;font-weight:400;color:#5b7082;margin-top:4px}
+#hr-view .dhr-learning-count{display:flex;align-items:center;gap:14px;font-size:.7rem;white-space:nowrap;color:#507186}
+#hr-view .dhr-learning-count:after{content:'⌄';font-size:19px;line-height:1;transition:transform .15s}
+#hr-view .dhr-learning-path[open] .dhr-learning-count:after{transform:rotate(180deg)}
+#hr-view .dhr-learning-courses{padding:4px 20px}
+#hr-view .dhr-learning-course{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:15px;padding:18px 0;border-bottom:1px solid #edf1f4}
+#hr-view .dhr-learning-course:last-child{border-bottom:0}
+#hr-view .dhr-learning-step{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#edf3f6;color:#4d7188;font-size:.76rem}
+#hr-view .dhr-learning-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#hr-view .dhr-learning-title h4{margin:0;font-size:.83rem;line-height:1.8}
+#hr-view .dhr-learning-priority{font-size:.62rem;border-radius:999px;padding:3px 9px;font-weight:700;white-space:nowrap;background:#f0eee8;color:#6e5e2c}
+#hr-view .dhr-learning-priority.core{background:#e6f1ee;color:#356a58}
+#hr-view .dhr-learning-body p{font-size:.74rem;color:#5b7082;margin:4px 0;line-height:1.9}
+#hr-view .dhr-learning-original{display:block;width:fit-content;max-width:100%;font-size:.68rem;line-height:1.8;color:#5b7082;text-align:right;overflow-wrap:anywhere}
+#hr-view .dhr-learning-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px 14px;margin-top:7px;font-size:.67rem;color:#5b7082}
+.dhr-learning-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#eaf1f5;color:#24516f!important;text-decoration:none!important;border-radius:999px;padding:8px 12px;white-space:nowrap;font-size:.72rem;font-weight:700;line-height:1.7}
+.dhr-learning-link:hover{background:#dce9f0}
+.dhr-learning-link:focus-visible{outline:2px solid #497b99;outline-offset:3px}
+#dhr-modal .dhr-learning-link{margin-top:6px;font-size:.67rem;padding:5px 10px}
+@media(max-width:680px){#hr-view .dhr-learning-head{align-items:stretch;flex-direction:column}#hr-view .dhr-learning-head select{max-width:none}#hr-view .dhr-learning-course{grid-template-columns:26px minmax(0,1fr);gap:10px}#hr-view .dhr-learning-course>.dhr-learning-link{grid-column:2;justify-self:start}#hr-view .dhr-learning-courses{padding:0 14px}#hr-view .dhr-learning-path>summary{padding:14px}#hr-view .dhr-learning-step{width:25px;height:25px}}
+@media(prefers-reduced-motion:reduce){#hr-view .dhr-learning-count:after{transition:none}}
