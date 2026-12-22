@@ -782,6 +782,8 @@
         else totalNightMins += hnMins;
       }
 
+      const earlyOutMins = (!isHoliday && tOutHHMM && endMins < shiftEndMins) ? (shiftEndMins - endMins) : 0;
+      const autoLeaveMins = (rawLateMins > 30 ? rawLateMins : 0) + earlyOutMins;
       let leaveStr = '';
       let leaveMinsForDay = 0;
       if (ov.leave !== undefined) {
@@ -791,9 +793,9 @@
       } else if (!isHoliday && !tInRaw && !tOutRaw && !workStr && hasMonthExcel) {
         leaveMinsForDay = shiftDurationMins;
         leaveStr = formatHoursPad(shiftDurationMins);
-      } else if (rawLateMins > 30) {
-        leaveMinsForDay = rawLateMins;
-        leaveStr = formatHoursPad(rawLateMins);
+      } else if (autoLeaveMins > 0) {
+        leaveMinsForDay = autoLeaveMins;
+        leaveStr = formatHoursPad(autoLeaveMins);
       }
       totalLeaveMins += leaveMinsForDay;
 
